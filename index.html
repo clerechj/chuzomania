@@ -502,6 +502,9 @@
 .cuadre-alert{background:#FFF3CD;border:2px solid #E0A800;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;color:#5C4400;}
 .cuadre-alert b{display:block;margin-bottom:4px;}
 .cuadre-alert .btn{margin-top:8px;}
+.venta-det{font-size:12px;margin:3px 0;padding:4px 6px;background:#fffbe8;border-radius:6px;} .venta-dif{font-size:12.5px;margin:2px 0;} .venta-tit{font-size:12px;font-weight:700;margin:8px 0 2px;} .audit-dia{background:#fff;border-radius:8px;padding:6px 8px;margin:6px 0;} .audit-dia .btn{margin-top:8px;}
+.audit-ok{background:#E6F4EA;border:2px solid #1F7A3E;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;color:#14532D;font-weight:600;}
+.cuadre-alert details{margin:4px 0;font-size:12px;} .cuadre-alert summary{cursor:pointer;font-weight:600;}
 
 </style>
 </head>
@@ -518,7 +521,7 @@
     <input type="password" id="loginPin" inputmode="numeric" autocomplete="off" placeholder="••••" maxlength="8">
     <button class="btn" id="loginBtn" type="button">Entrar</button>
     <div class="login-error" id="loginError"></div>
-    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v8 · 18-dic-2026 17:05</div>
+    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v10 · 18-dic-2026 19:05</div>
   </div>
 </div>
 <div class="wrap">
@@ -637,7 +640,7 @@
     <!-- VENTAS -->
     <section class="panel" id="panel-ventas">
       <div class="sheet">
-      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v8 · 18-dic-2026 17:05</div>
+      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v10 · 18-dic-2026 19:05</div>
       <p class="section-sub">Toca los productos para agregarlos rápido a la venta. Cada fecha tiene su propia hoja.</p>
 
       <div class="seg-toggle" id="ventasViewToggle">
@@ -919,6 +922,7 @@
     <section class="panel" id="panel-resumen">
       <div class="sheet" data-admin-only="1">
       <p class="section-sub">Totales calculados en vivo a partir de las cuatro hojas.</p>
+      <div id="auditPanel"></div>
       <div class="cards">
         <div class="card ember"><div class="lbl">Ventas totales (precio público)</div><div class="val" id="r-ventas">$0</div></div>
         <div class="card c-costo"><div class="lbl">Costo de lo vendido (precio costo)</div><div class="val" id="r-costo-ventas">$0</div></div>
@@ -1163,6 +1167,7 @@ function formatDateEs(dateStr){
   return d.toLocaleDateString('es-CO', {weekday:'short', day:'numeric', month:'short'});
 }
 let currentComprasDate = todayStr();
+let lastTodayStr = todayStr();
 let currentPagosDate = todayStr();
 let currentVentasDate = todayStr();
 let currentRole = null; // 'admin' | 'empleado'
@@ -1548,7 +1553,7 @@ function adoptState(){
   if(!state.pagos[currentPagosDate]) currentPagosDate = todayStr();
 }
 function renderAll(){
-  renderVentas(); renderCompras(); renderPagos(); renderInsumos(); renderInventario(); updateResumen();
+  renderVentas(); renderCompras(); renderPagos(); renderInsumos(); renderInventario(); updateResumen(); renderAudit();
 }
 async function fetchRemoteString(){
   try{
@@ -1561,6 +1566,17 @@ async function fetchRemoteString(){
 function setSaveNote(text){
   const el = saveNoteName && document.getElementById('save-'+saveNoteName);
   if(el) el.textContent = text;
+}
+let ultimoRespaldo = null;
+async function backupDiario(str){
+  const hoy = todayStr();
+  if(ultimoRespaldo===hoy) return;
+  try{
+    await dbStorage.set('chuzomania:respaldo-'+hoy, str);       // una copia completa por día
+    ultimoRespaldo = hoy;
+    const viejo = new Date(Date.now()-10*86400000); const y = new Date(viejo.getTime()-viejo.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    dbStorage.delete('chuzomania:respaldo-'+y).catch(()=>{});     // se conservan los últimos ~10 días
+  }catch(e){}
 }
 async function doSave(){
   if(dbLoadFailed){ setSaveNote('Sin conexión con la base de datos — no se guardó'); return; }
@@ -1581,6 +1597,7 @@ async function doSave(){
     lastRemoteString = str;
     dirty = false;
     setSaveNote('Guardado ✓');
+    backupDiario(str);
   }catch(e){
     setSaveNote('No se pudo guardar (revisa tu conexión) — se reintenta solo');
     setTimeout(()=>{ if(dirty) doSave(); }, 8000);
@@ -1616,6 +1633,18 @@ async function pollRemote(){
     renderAll();
   }catch(e){}
 }
+function rolloverDay(){
+  const t = todayStr();
+  if(t===lastTodayStr) return;
+  // la app se quedó abierta de un día para otro: las hojas que estaban en "hoy" pasan al día nuevo
+  if(currentComprasDate===lastTodayStr) currentComprasDate = t;
+  if(currentVentasDate===lastTodayStr) currentVentasDate = t;
+  if(currentPagosDate===lastTodayStr) currentPagosDate = t;
+  lastTodayStr = t;
+  try{ resetDraftOrder(); renderAll(); }catch(e){}
+}
+setInterval(rolloverDay, 30000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) rolloverDay(); });
 setInterval(pollRemote, 20000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) pollRemote(); });
 window.addEventListener('focus', ()=>pollRemote());
@@ -2203,10 +2232,13 @@ function renderCuadre(){
   const diffs = ventasCuadre();
   if(!diffs.length){ el.innerHTML=''; return; }
   const fixable = diffs.filter(d=>d.row).length;
+  const faltan = diffs.reduce((s,d)=>s+(d.log-d.sheet),0);
   el.innerHTML = `<div class="cuadre-alert">
-    <b>⚠️ Hay ventas registradas que no están sumadas en el total del día</b>
-    <div>${diffs.map(d=>escapeHtml(d.row?d.row.producto:d.name)+': registradas '+d.log+', sumadas '+d.sheet+(d.row?'':' (el producto ya no existe en la lista)')).join('<br>')}</div>
-    ${fixable?'<button class="btn small" id="ventaCuadreFix" type="button">🔧 Corregir y sumar ahora</button>':''}
+    <b>⚠️ Hay ventas registradas que no están sumadas en el total del día (faltan ${faltan} unidades)</b>
+    <div>${diffs.map(d=>`<div class="venta-dif">${escapeHtml(d.row?d.row.producto:d.name)}: <b>sumadas ${d.sheet}</b> · registradas ${d.log}${d.row?' · faltan <b>'+(d.log-d.sheet)+'</b>':' (el producto ya no existe en la lista)'}</div>`).join('')}</div>
+    <div class="venta-tit">Ventas registradas con esos productos:</div>
+    ${ventasDetalleHtml(currentVentasDate, diffs.map(d=>d.row?d.row.id:d.rowId))}
+    ${fixable?'<button class="btn small" id="ventaCuadreFix" type="button">🔧 Restaurar y sumar</button>':''}
   </div>`;
 }
 document.addEventListener('click', e=>{
@@ -2807,6 +2839,104 @@ document.addEventListener('click', e=>{
   renderCompras();
   scheduleSave('compras');
 });
+function ventasDetalleHtml(date, rowIds){
+  const set = new Set(rowIds);
+  const ventas = (state.ventasLog||[]).filter(e=> e.date===date && Array.isArray(e.items) && e.items.some(i=>set.has(i.rowId)));
+  if(!ventas.length) return '';
+  return ventas.map(e=>{
+    const hora = e.ts ? new Date(e.ts).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit',timeZone:'America/Bogota'}) : '';
+    const prods = e.items.map(i=>(Number(i.cantidad)||0)+'× '+escapeHtml(i.producto||'')).join(', ');
+    return `<div class="venta-det">🧾 ${hora?hora+' · ':''}${escapeHtml(e.cliente||'Venta rápida')}${e.vendedor?' ('+escapeHtml(e.vendedor)+')':''} · ${prods} · <b>${fmt(e.total||0)}</b></div>`;
+  }).join('');
+}
+/* ===== Revisión de datos: compara las bitácoras (lo que se anotó) con las hojas (lo que se suma), en TODAS las fechas ===== */
+function auditData(){
+  const comprasOrf = [];
+  (state.comprasLog||[]).forEach(e=>{
+    const rows = state.compras[e.date]||[];
+    if(e.rowId && !rows.some(r=>r.id===e.rowId)) comprasOrf.push(e);
+  });
+  const q = new Map();
+  (state.ventasLog||[]).forEach(e=>{
+    if(!Array.isArray(e.items)) return;
+    e.items.forEach(i=>{ const k=e.date+'|'+i.rowId; q.set(k,(q.get(k)||0)+(Number(i.cantidad)||0)); });
+  });
+  const ventasDif = [], ventasSinFila = [];
+  const fechas = [...new Set((state.ventasLog||[]).filter(e=>Array.isArray(e.items)).map(e=>e.date))].sort();
+  fechas.forEach(d=>{
+    const rows = state.ventas[d]||[];
+    rows.forEach(r=>{
+      const lg = q.get(d+'|'+r.id)||0, sh = Number(r.cantidad)||0;
+      if(lg>sh) ventasDif.push({date:d, row:r, sheet:sh, log:lg});
+      q.delete(d+'|'+r.id);
+    });
+  });
+  q.forEach((v,k)=>{ const [d,id]=k.split('|'); if(fechas.includes(d)) ventasSinFila.push({date:d,rowId:id,log:v}); });
+  return {comprasOrf, ventasDif, ventasSinFila};
+}
+function renderAudit(){
+  const el = document.getElementById('auditPanel');
+  if(!el) return;
+  if(currentRole!=='admin'){ el.innerHTML=''; return; }
+  const a = auditData();
+  const valComp = a.comprasOrf.reduce((s,e)=>s+(Number(e.valor)||0),0);
+  const unid = a.ventasDif.reduce((s,d)=>s+(d.log-d.sheet),0);
+  const valVen = a.ventasDif.reduce((s,d)=>s+(d.log-d.sheet)*(Number(d.row.precioPublico)||0),0);
+  if(!a.comprasOrf.length && !a.ventasDif.length){
+    el.innerHTML = '<div class="audit-ok">✅ Revisión de datos: todo cuadra. Las compras y ventas anotadas coinciden con lo que está sumado.</div>';
+    return;
+  }
+  const lineasC = a.comprasOrf.map(e=>`${escapeHtml(e.date)} · ${escapeHtml(e.producto)} · ${e.punto==='canoViejo'?'Caño Viejo':'Montería'} · ${fmt(e.valor)}`).join('<br>');
+  const porFecha = new Map();
+  a.ventasDif.forEach(d=>{ if(!porFecha.has(d.date)) porFecha.set(d.date,[]); porFecha.get(d.date).push(d); });
+  const lineasV = [...porFecha.entries()].map(([fecha,difs])=>{
+    const faltan = difs.reduce((s,d)=>s+(d.log-d.sheet),0);
+    const valor = difs.reduce((s,d)=>s+(d.log-d.sheet)*(Number(d.row.precioPublico)||0),0);
+    const prods = difs.map(d=>`<div class="venta-dif">${escapeHtml(d.row.producto)}: <b>sumadas ${d.sheet}</b> · registradas ${d.log} · faltan <b>${d.log-d.sheet}</b></div>`).join('');
+    return `<details class="audit-dia"><summary>📅 ${escapeHtml(fecha)} · faltan ${faltan} unidades (≈ ${fmt(valor)})</summary>
+      ${prods}
+      <div class="venta-tit">Ventas registradas con esos productos:</div>
+      ${ventasDetalleHtml(fecha, difs.map(d=>d.row.id))}
+      <button class="btn small" data-audit-dia="${escapeHtml(fecha)}" type="button">🔧 Restaurar y sumar este día</button>
+    </details>`;
+  }).join('');
+  el.innerHTML = `<div class="cuadre-alert">
+    <b>⚠️ Revisión de datos: hay cosas anotadas que no se sumaron</b>
+    ${a.comprasOrf.length?`<div style="margin-top:6px;"><b>Compras: ${a.comprasOrf.length} sin sumar (${fmt(valComp)})</b>
+      <details><summary>Ver detalle</summary><div>${lineasC}</div></details>
+      <button class="btn small" id="auditFixCompras" type="button">🔧 Restaurar y sumar estas compras</button></div>`:''}
+    ${a.ventasDif.length?`<div style="margin-top:8px;"><b>Ventas: ${unid} unidades sin sumar en ${a.ventasDif.length} productos (aprox. ${fmt(valVen)} a precio actual)</b>
+      <div>${lineasV}</div>
+      <button class="btn small" id="auditFixVentas" type="button">🔧 Restaurar y sumar todas estas ventas</button></div>`:''}
+    ${a.ventasSinFila.length?`<div style="margin-top:6px;font-size:12px;">Además hay ${a.ventasSinFila.length} ventas de productos que ya no existen en la lista de ese día (no se pueden sumar solas).</div>`:''}
+  </div>`;
+}
+document.addEventListener('click', e=>{
+  const diaBtn = e.target && e.target.closest && e.target.closest('[data-audit-dia]');
+  if(diaBtn){
+    const fecha = diaBtn.dataset.auditDia;
+    snapshotForUndo();
+    auditData().ventasDif.filter(d=>d.date===fecha).forEach(d=>{ d.row.cantidad = d.log; });
+    renderAll(); scheduleSave('ventas');
+    return;
+  }
+  const id = e.target && e.target.id;
+  if(id!=='auditFixCompras' && id!=='auditFixVentas') return;
+  const a = auditData();
+  snapshotForUndo();
+  if(id==='auditFixCompras'){
+    a.comprasOrf.forEach(en=>{
+      const list = ensureComprasDate(en.date);
+      const row = {id:en.rowId, producto:en.producto, canoViejo:0, monteria:0};
+      row[en.punto] = Number(en.valor)||0;
+      list.push(row);
+    });
+  }else{
+    a.ventasDif.forEach(d=>{ d.row.cantidad = d.log; });
+  }
+  renderAll();
+  scheduleSave(id==='auditFixCompras'?'compras':'ventas');
+});
 function renderQuickCompras(){
   renderComprasCuadre();
   const punto = state.uiPrefs.comprasPunto;
@@ -2928,6 +3058,7 @@ function renderInsumos(){
 
 /* ---------- Resumen ---------- */
 function updateResumen(){
+  try{ renderAudit(); }catch(e){}
   const allVentas = Object.values(state.ventas).flat();
   const ventasTotal = allVentas.reduce((s,r)=>s+r.cantidad*r.precioPublico,0);
   const costoVentasTotal = allVentas.reduce((s,r)=>s+r.cantidad*r.valorUnidad,0);
@@ -3084,6 +3215,8 @@ document.addEventListener('pointerup', e=>{
       row[f] = e.target.value;
     }
     if(f==='canoViejo' || f==='monteria') updatePagosFooter();
+    renderQuickPagos();
+    renderPagosDateChips();
     scheduleSave('pagos');
   });
   tbody.addEventListener('click', e=>{
@@ -3113,6 +3246,8 @@ document.addEventListener('pointerup', e=>{
       row[f] = e.target.value;
     }
     updateComprasFooter();
+    renderQuickCompras();        // el Registro rápido (lista y total) también se actualiza al editar la tabla
+    renderComprasDateChips();
     scheduleSave('compras');
   });
   tbody.addEventListener('click', e=>{
