@@ -301,7 +301,7 @@
   /* ---- Registro rápido de compras ---- */
   .seg-toggle{display:flex; gap:6px; margin-bottom:16px; background:var(--paper2); border-radius:10px; padding:4px;}
   .seg-btn{
-    flex:1; border:none; background:transparent; color:var(--ink-soft); font-family:'Work Sans',sans-serif;
+    flex:1 1 auto; border:none; background:transparent; color:var(--ink-soft); font-family:'Work Sans',sans-serif;
     font-weight:600; font-size:13px; padding:9px 6px; border-radius:8px; cursor:pointer;
   }
   .seg-btn.active{background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(42,27,16,.15);}
@@ -474,7 +474,7 @@
   .login-title{font-family:'Anton',sans-serif; font-weight:400; font-size:28px; letter-spacing:.5px; color:var(--ink); margin:0 0 4px;}
   .login-logo{width:100%; max-width:230px; height:auto; display:block; margin:0 auto 8px;}
   .login-sub{color:var(--ink-soft); font-size:12.5px; margin:0 0 20px;}
-  .role-toggle{display:flex; gap:6px; margin-bottom:18px; background:var(--paper2); border-radius:10px; padding:4px;}
+  .role-toggle{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:18px; background:var(--paper2); border-radius:10px; padding:4px;}
   .role-btn{
     flex:1; border:none; background:transparent; color:var(--ink-soft); font-family:'Work Sans',sans-serif;
     font-weight:600; font-size:13px; padding:9px 6px; border-radius:8px; cursor:pointer;
@@ -513,13 +513,12 @@
     <p class="login-sub">Elige tu acceso e ingresa tu PIN</p>
     <div class="role-toggle" id="loginRoleToggle">
       <button class="role-btn active" data-role="admin" type="button">Administrador</button>
-      <button class="role-btn" data-role="empleado" type="button">Colaborador</button>
     </div>
     <label class="login-pin-label" for="loginPin">PIN de acceso</label>
     <input type="password" id="loginPin" inputmode="numeric" autocomplete="off" placeholder="••••" maxlength="8">
     <button class="btn" id="loginBtn" type="button">Entrar</button>
     <div class="login-error" id="loginError"></div>
-    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v7 · 18-dic-2026 14:20</div>
+    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v8 · 18-dic-2026 17:05</div>
   </div>
 </div>
 <div class="wrap">
@@ -638,7 +637,7 @@
     <!-- VENTAS -->
     <section class="panel" id="panel-ventas">
       <div class="sheet">
-      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v7 · 18-dic-2026 14:20</div>
+      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v8 · 18-dic-2026 17:05</div>
       <p class="section-sub">Toca los productos para agregarlos rápido a la venta. Cada fecha tiene su propia hoja.</p>
 
       <div class="seg-toggle" id="ventasViewToggle">
@@ -1316,13 +1315,21 @@ const loginScreen = document.getElementById('loginScreen');
 const loginRoleToggle = document.getElementById('loginRoleToggle');
 const loginPinInput = document.getElementById('loginPin');
 const loginErrorEl = document.getElementById('loginError');
-let selectedLoginRole = 'admin';
+let selectedLoginRole = 'admin';     // 'admin' o el id de un colaborador
+function renderLoginRoles(){
+  const emps = (state && state.security && state.security.empleados) || [];
+  if(selectedLoginRole!=='admin' && !emps.some(e=>e.id===selectedLoginRole)) selectedLoginRole = 'admin';
+  loginRoleToggle.innerHTML = '<button class="role-btn" data-role="admin" type="button">Administrador</button>' +
+    emps.map(e=>`<button class="role-btn" data-role="${escapeHtml(e.id)}" type="button">${escapeHtml(e.nombre||'Colaborador')}</button>`).join('');
+  loginRoleToggle.querySelectorAll('.role-btn').forEach(b=> b.classList.toggle('active', b.dataset.role===selectedLoginRole));
+}
 loginRoleToggle.addEventListener('click', e=>{
   const btn = e.target.closest('.role-btn');
   if(!btn) return;
   selectedLoginRole = btn.dataset.role;
   loginRoleToggle.querySelectorAll('.role-btn').forEach(b=> b.classList.toggle('active', b===btn));
   loginErrorEl.textContent = '';
+  loginPinInput.focus();
 });
 function attemptLogin(){
   const pin = loginPinInput.value.trim();
@@ -1339,7 +1346,7 @@ function attemptLogin(){
       return;
     }
   }else{
-    const empleado = pin ? state.security.empleados.find(e=>e.pin===pin) : null;
+    const empleado = pin ? state.security.empleados.find(e=>e.id===selectedLoginRole && e.pin===pin) : null;
     if(empleado){
       currentRole = 'empleado';
       currentEmployeeId = empleado.id;
@@ -1363,6 +1370,7 @@ document.getElementById('logoutBtn').addEventListener('click', ()=>{
   currentEmployeeId = null;
   currentEmployeeName = '';
   goHome();
+  renderLoginRoles();
   loginScreen.style.display = 'flex';
   loginPinInput.value = '';
   loginErrorEl.textContent = '';
@@ -1379,25 +1387,11 @@ document.getElementById('savePinsBtn').addEventListener('click', ()=>{
     if(nombre) emp.nombre = nombre;
     if(pin) emp.pin = pin;
   });
-  // cada colaborador necesita su propio PIN: si dos comparten el mismo, la app siempre entra con el primero de la lista
-  const usados = new Map(); const repetidos = [];
-  state.security.empleados.forEach(emp=>{
-    const p = String(emp.pin||'').trim();
-    if(!p) return;
-    if(usados.has(p)) repetidos.push(usados.get(p)+' y '+emp.nombre); else usados.set(p, emp.nombre);
-  });
-  const adminP = String(state.security.adminPin||'').trim();
-  const igualAdmin = state.security.empleados.filter(e=>String(e.pin||'').trim()===adminP).map(e=>e.nombre);
-  const aviso = document.getElementById('pinsAviso');
-  const msgs = [];
-  if(repetidos.length) msgs.push('⚠️ Estos colaboradores tienen el MISMO PIN: '+repetidos.join('; ')+'. Cámbialo para que cada uno entre con el suyo.');
-  if(igualAdmin.length) msgs.push('⚠️ El PIN de '+igualAdmin.join(', ')+' es igual al del administrador.');
-  if(aviso){ aviso.innerHTML = msgs.join('<br>'); aviso.style.display = msgs.length ? 'block' : 'none'; }
-  if(msgs.length){ return; }   // no se guarda hasta que los PIN sean distintos
   scheduleSave('pins');
   renderEmpleadosList();
 });
 function renderEmpleadosList(){
+  renderLoginRoles();
   const wrap = document.getElementById('empleadosList');
   if(!wrap) return;
   wrap.innerHTML = state.security.empleados.map(emp=>`
@@ -3324,6 +3318,7 @@ document.getElementById('chatInput').addEventListener('keydown', e=>{
 /* ---------- Init ---------- */
 (async function init(){
   await loadState();
+  renderLoginRoles();
   renderVentas();
   renderCompras();
   renderPagos();
