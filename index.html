@@ -505,6 +505,17 @@
 .venta-det{font-size:12px;margin:3px 0;padding:4px 6px;background:#fffbe8;border-radius:6px;} .venta-dif{font-size:12.5px;margin:2px 0;} .venta-tit{font-size:12px;font-weight:700;margin:8px 0 2px;} .audit-dia{background:#fff;border-radius:8px;padding:6px 8px;margin:6px 0;} .audit-dia .btn{margin-top:8px;}
 .vend-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;} .vend-chip{border:2px solid #E2481B;background:#fff;color:#7a2a10;border-radius:12px;padding:6px 10px;font:700 12px 'Work Sans',sans-serif;cursor:pointer;text-align:left;line-height:1.25;} .vend-chip.active{background:#E2481B;color:#fff;} .vend-chip small{display:block;font-weight:600;opacity:.9;} .fecha-aviso{background:#FFF3CD;border:2px solid #E0A800;color:#5C4400;border-radius:10px;padding:8px 10px;margin:0 0 10px;font-size:13px;font-weight:600;}
 .prod-users{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;} .prod-users .pu-lbl{font:700 11px 'Work Sans',sans-serif;color:#7a2a10;} .pu-chip{border:2px solid #E2481B;background:#fff;color:#7a2a10;border-radius:999px;padding:4px 10px;font:700 12px 'Work Sans',sans-serif;cursor:pointer;} .pu-chip.on{background:#E2481B;color:#fff;}
+.ins-top{display:flex;gap:8px;margin:0 0 8px;} .ins-top input{flex:1;min-width:0;border:2px solid #E3D3B8;border-radius:12px;padding:10px 12px;font:600 14px 'Work Sans',sans-serif;background:#fff;} .ins-top .btn{white-space:nowrap;}
+.ins-count{font:700 12px 'Work Sans',sans-serif;color:#7a2a10;margin:0 0 8px;}
+.ins-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;} @media(min-width:640px){.ins-cards{grid-template-columns:repeat(2,minmax(0,1fr));}} .ins-card{min-width:0;box-sizing:border-box;}
+.ins-card{background:#fff;border:2px solid #EFE2CB;border-left:6px solid #159BA0;border-radius:14px;padding:10px 10px 12px;box-shadow:0 2px 6px rgba(80,40,10,.06);}
+.ins-card-top{min-width:0;display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+.ins-card-top .ins-name{flex:1;min-width:0;border:0;border-bottom:2px dashed #E3D3B8;background:transparent;font:800 16px 'Work Sans',sans-serif;color:#2b1608;padding:4px 2px;}
+.ins-margen{font:800 11px 'Work Sans',sans-serif;background:#E6F6F6;color:#0e6b70;border-radius:999px;padding:3px 8px;white-space:nowrap;}
+.ins-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;} .ins-field{min-width:0;}
+.ins-field{display:block;} .ins-field .lbl{display:block;font:700 10.5px 'Work Sans',sans-serif;color:#7a5a3a;margin-bottom:3px;text-transform:uppercase;letter-spacing:.2px;}
+.ins-field .money-field{display:flex;align-items:center;background:#FBF3E4;border-radius:10px;padding:0 6px;} .ins-field .money-field input{width:100%;min-width:0;border:0;background:transparent;padding:8px 2px;font:800 14px 'Work Sans',sans-serif;color:#2b1608;} .ins-field.gan .money-field{background:#E7F5E1;}
+.ins-empty{text-align:center;color:#7a5a3a;padding:18px;font-weight:600;}
 .audit-ok{background:#E6F4EA;border:2px solid #1F7A3E;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;color:#14532D;font-weight:600;}
 .cuadre-alert details{margin:4px 0;font-size:12px;} .cuadre-alert summary{cursor:pointer;font-weight:600;}
 
@@ -523,7 +534,7 @@
     <input type="password" id="loginPin" inputmode="numeric" autocomplete="off" placeholder="••••" maxlength="8">
     <button class="btn" id="loginBtn" type="button">Entrar</button>
     <div class="login-error" id="loginError"></div>
-    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v13 · 19-dic-2026 01:40</div>
+    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v14 · 19-dic-2026 02:10</div>
   </div>
 </div>
 <div class="wrap">
@@ -642,7 +653,7 @@
     <!-- VENTAS -->
     <section class="panel" id="panel-ventas">
       <div class="sheet">
-      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v13 · 19-dic-2026 01:40</div>
+      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v14 · 19-dic-2026 02:10</div>
       <p class="section-sub">Toca los productos para agregarlos rápido a la venta. Cada fecha tiene su propia hoja.</p>
 
       <div class="date-bar">
@@ -893,20 +904,13 @@
     <!-- INSUMOS -->
     <section class="panel" id="panel-insumos">
       <div class="sheet">
-      <p class="section-sub">Costo del lote, precio de venta por unidad y ganancia por unidad de cada insumo.</p>
-      <div class="tbl-scroll">
-        <table id="tbl-insumos">
-          <thead><tr>
-            <th style="min-width:82px;">Producto</th>
-            <th style="width:72px;">Costo lote</th>
-            <th style="width:68px;">Valor u.</th>
-            <th style="width:68px;">Ganancia</th>
-            <th style="width:18px;"></th>
-          </tr></thead>
-          <tbody></tbody>
-        </table>
+      <p class="section-sub">Lo que compras para vender o usar: cuánto cuesta el lote, a cuánto vendes cada unidad y cuánto ganas por unidad.</p>
+      <div class="ins-top">
+        <input type="search" id="insumosSearch" placeholder="🔍 Buscar insumo…" autocomplete="off">
+        <button class="btn" data-add="insumos" type="button">+ Agregar</button>
       </div>
-      <div class="row-actions"><button class="btn secondary" data-add="insumos">+ Agregar insumo</button></div>
+      <div class="ins-count" id="insumosCount"></div>
+      <div id="insumosCards" class="ins-cards"></div>
       <div class="save-note" id="save-insumos"></div>
       </div>
     </section>
@@ -1479,7 +1483,7 @@ function applyStateSnapshot(json){
   scheduleSave('ventas');
 }
 /* Registra un paso de deshacer cada vez que el usuario termina de editar un campo (precio, cantidad, nombre, selector, etc.) */
-document.querySelectorAll('#tbl-ventas .prod-cards, #tbl-compras tbody, #tbl-pagos tbody, #tbl-insumos tbody').forEach(tbody=>{
+document.querySelectorAll('#tbl-ventas .prod-cards, #tbl-compras tbody, #tbl-pagos tbody, #insumosCards').forEach(tbody=>{
   tbody.addEventListener('focusin', e=>{
     if(e.target.matches('input,select') && fieldEditSnapshot===null){
       fieldEditSnapshot = JSON.stringify(state);
@@ -3108,21 +3112,28 @@ document.getElementById('comprasClearBtn').addEventListener('click', function(){
 });
 
 /* ---------- Render: insumos ---------- */
-function renderInsumos(){
-  const tbody = document.querySelector('#tbl-insumos tbody');
-  tbody.innerHTML = '';
-  state.insumos.forEach(row=>{
-    const tr = document.createElement('tr');
-    tr.dataset.id = row.id;
-    tr.innerHTML = `
-      <td><input type="text" data-f="producto" value="${escapeHtml(row.producto)}"></td>
-      <td><input type="text" inputmode="numeric" class="money-input" data-f="valorInsumo" value="${fmtNum(row.valorInsumo)}"></td>
-      <td><input type="text" inputmode="numeric" class="money-input" data-f="valorUnidad" value="${fmtNum(row.valorUnidad)}"></td>
-      <td><input type="text" inputmode="numeric" class="money-input" data-f="ganancia" value="${fmtNum(row.ganancia)}"></td>
-      <td><button class="del-btn" data-del="insumos">✕</button></td>`;
-    tbody.appendChild(tr);
-  });
+function renderInsumos(focusId){
+  const box = document.getElementById('insumosCards'); if(!box) return;
+  const q = ((document.getElementById('insumosSearch')||{}).value||'').trim().toLowerCase();
+  const list = state.insumos.filter(r=>!q || String(r.producto||'').toLowerCase().includes(q) || !String(r.producto||'').trim());
+  const cnt = document.getElementById('insumosCount');
+  if(cnt) cnt.textContent = state.insumos.length ? (q ? list.length+' de '+state.insumos.length+' insumos' : state.insumos.length+' insumos') : '';
+  if(!list.length){ box.innerHTML = '<div class="ins-empty">'+(state.insumos.length?'Ningún insumo coincide con la búsqueda.':'Aún no hay insumos. Toca “+ Agregar”.')+'</div>'; return; }
+  box.innerHTML = list.map(row=>`
+    <div class="ins-card" data-id="${row.id}">
+      <div class="ins-card-top">
+        <input type="text" class="ins-name" data-f="producto" placeholder="Nombre del insumo" value="${escapeHtml(row.producto)}">
+        <button class="del-btn" data-del="insumos" type="button" aria-label="Borrar">✕</button>
+      </div>
+      <div class="ins-fields">
+        <label class="ins-field"><span class="lbl">Costo lote</span><div class="money-field"><span class="money-sign">$</span><input type="text" inputmode="numeric" class="money-input" data-f="valorInsumo" value="${fmtNum(row.valorInsumo)}"></div></label>
+        <label class="ins-field"><span class="lbl">Precio u.</span><div class="money-field"><span class="money-sign">$</span><input type="text" inputmode="numeric" class="money-input" data-f="valorUnidad" value="${fmtNum(row.valorUnidad)}"></div></label>
+        <label class="ins-field gan"><span class="lbl">Ganancia u.</span><div class="money-field"><span class="money-sign">$</span><input type="text" inputmode="numeric" class="money-input" data-f="ganancia" value="${fmtNum(row.ganancia)}"></div></label>
+      </div>
+    </div>`).join('');
+  if(focusId){ const el = box.querySelector('.ins-card[data-id="'+focusId+'"] .ins-name'); if(el){ el.focus(); el.scrollIntoView({block:'center'}); } }
 }
+document.getElementById('insumosSearch').addEventListener('input', ()=>renderInsumos());
 
 /* ---------- Resumen ---------- */
 function renderResumenColaborador(){
@@ -3370,9 +3381,10 @@ document.addEventListener('pointerup', e=>{
   });
 })();
 
-document.querySelector('#tbl-insumos tbody').addEventListener('input', e=>{
+document.getElementById('insumosCards').addEventListener('input', e=>{
   const f = e.target.dataset.f; if(!f) return;
-  const tr = e.target.closest('tr'); const row = findRow('insumos', tr.dataset.id);
+  const tr = e.target.closest('.ins-card'); const row = findRow('insumos', tr.dataset.id);
+  if(!row) return;
   if(e.target.classList.contains('money-input')){
     row[f] = parseMoneyValue(e.target.value);
     formatMoneyElementLive(e.target);
@@ -3381,10 +3393,10 @@ document.querySelector('#tbl-insumos tbody').addEventListener('input', e=>{
   }
   scheduleSave('insumos');
 });
-document.querySelector('#tbl-insumos tbody').addEventListener('click', e=>{
+document.getElementById('insumosCards').addEventListener('click', e=>{
   if(e.target.dataset.del==='insumos'){
     snapshotForUndo();
-    const tr = e.target.closest('tr');
+    const tr = e.target.closest('.ins-card');
     state.insumos = state.insumos.filter(r=>r.id!==tr.dataset.id);
     renderInsumos(); scheduleSave('insumos');
   }
@@ -3398,7 +3410,7 @@ document.querySelectorAll('[data-add]').forEach(btn=>{
     if(t==='ventas'){ ensureVentasDate(currentVentasDate).push({id:newId('r'), producto:'', cantidad:0, precioPublico:0, valorUnidad:0, ganancia:0, metodo:'efectivo', disponible:true, stock:null}); renderVentas(); }
     if(t==='compras'){ ensureComprasDate(currentComprasDate).push({id:newId('r'), producto:'', canoViejo:0, monteria:0}); renderCompras(); }
     if(t==='pagos'){ ensurePagosDate(currentPagosDate).push({id:newId('r'), pago:'', canoViejo:0, monteria:0}); renderPagos(); }
-    if(t==='insumos'){ state.insumos.push({id:newId('r'), producto:'', valorInsumo:0, valorUnidad:0, ganancia:0}); renderInsumos(); }
+    if(t==='insumos'){ const s=document.getElementById('insumosSearch'); if(s) s.value=''; const nid=newId('r'); state.insumos.unshift({id:nid, producto:'', valorInsumo:0, valorUnidad:0, ganancia:0}); renderInsumos(nid); }
     scheduleSave(t);
   });
 });
