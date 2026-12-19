@@ -523,7 +523,7 @@
     <input type="password" id="loginPin" inputmode="numeric" autocomplete="off" placeholder="••••" maxlength="8">
     <button class="btn" id="loginBtn" type="button">Entrar</button>
     <div class="login-error" id="loginError"></div>
-    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v12 · 19-dic-2026 01:10</div>
+    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v13 · 19-dic-2026 01:40</div>
   </div>
 </div>
 <div class="wrap">
@@ -642,7 +642,7 @@
     <!-- VENTAS -->
     <section class="panel" id="panel-ventas">
       <div class="sheet">
-      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v12 · 19-dic-2026 01:10</div>
+      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v13 · 19-dic-2026 01:40</div>
       <p class="section-sub">Toca los productos para agregarlos rápido a la venta. Cada fecha tiene su propia hoja.</p>
 
       <div class="date-bar">
@@ -962,11 +962,19 @@
       </div>
 
       <div class="sheet" data-empleado-only="1" style="display:none;">
-      <p class="section-sub">Tu resumen de hoy.</p>
-      <div class="cards">
-        <div class="card ember"><div class="lbl">Ventas de hoy (precio público)</div><div class="val" id="r-ventas-hoy">$0</div></div>
-        <div class="card c-costo"><div class="lbl">Costo de lo vendido hoy</div><div class="val" id="r-costo-ventas-hoy">$0</div></div>
+      <p class="section-sub" id="resEmpTitulo">Tu resumen de hoy.</p>
+      <div class="date-bar">
+        <button class="date-nav" id="resEmpPrev" type="button" aria-label="Día anterior">‹</button>
+        <div class="date-field" style="flex:1;text-align:center;font-weight:700;" id="resEmpFecha"></div>
+        <button class="date-nav" id="resEmpNext" type="button" aria-label="Día siguiente">›</button>
+        <button class="btn ghost small" id="resEmpHoy" type="button">Hoy</button>
       </div>
+      <div class="cards">
+        <div class="card ember"><div class="lbl">Ventas del día (precio público)</div><div class="val" id="r-ventas-hoy">$0</div></div>
+        <div class="card c-costo"><div class="lbl">Costo de lo vendido</div><div class="val" id="r-costo-ventas-hoy">$0</div></div>
+        <div class="card"><div class="lbl">Pedidos registrados</div><div class="val" id="r-pedidos-hoy">0</div></div>
+      </div>
+      <div id="resEmpDetalle"></div>
       </div>
     </section>
 
@@ -3117,6 +3125,36 @@ function renderInsumos(){
 }
 
 /* ---------- Resumen ---------- */
+function renderResumenColaborador(){
+  const d = currentVentasDate;
+  const esHoy = d===todayStr();
+  const es = state.ventasLog.filter(e=> e.date===d && (e.empleadoId ? e.empleadoId===currentEmployeeId : e.vendedor===currentEmployeeName));
+  const set = (id,t)=>{ const x=document.getElementById(id); if(x) x.textContent=t; };
+  set('resEmpFecha', (esHoy?'Hoy · ':'') + formatDateEs(d));
+  set('resEmpTitulo', esHoy ? 'Tu resumen de hoy.' : 'Tu resumen del '+formatDateEs(d)+'.');
+  set('r-ventas-hoy', fmt(es.reduce((s,e)=>s+totalEntrada(e),0)));
+  set('r-costo-ventas-hoy', fmt(es.reduce((s,e)=>s+costoEntrada(e),0)));
+  set('r-pedidos-hoy', String(es.length));
+  const box = document.getElementById('resEmpDetalle'); if(!box) return;
+  if(!es.length){ box.innerHTML = '<div class="venta-empty" style="margin-top:12px;">Todavía no hay ventas registradas a tu nombre este día.</div>'; return; }
+  const porMetodo = {}; es.forEach(e=>{ const k=e.metodo||'efectivo'; porMetodo[k]=(porMetodo[k]||0)+totalEntrada(e); });
+  const prods = {}; es.forEach(e=>(e.items||[]).forEach(i=>{ const p=prods[i.producto]||(prods[i.producto]={n:0,t:0}); p.n+=Number(i.cantidad)||0; p.t+=(Number(i.cantidad)||0)*(Number(i.precioPublico)||0); }));
+  const clientes = {}; es.forEach(e=>{ const k=(e.cliente||'').trim()||'Sin nombre'; const c=clientes[k]||(clientes[k]={n:0,t:0}); c.n++; c.t+=totalEntrada(e); });
+  box.innerHTML =
+    '<p class="section-sub" style="margin:14px 0 6px;">Cómo te pagaron</p>' +
+    Object.keys(porMetodo).map(k=>`<div class="quick-total"><span>${metodoLabel(k)}</span><b>${fmt(porMetodo[k])}</b></div>`).join('') +
+    '<p class="section-sub" style="margin:14px 0 6px;">Productos vendidos</p>' +
+    Object.keys(prods).sort((a,b)=>prods[b].n-prods[a].n).map(k=>`<div class="quick-total"><span>${escapeHtml(k)} × ${prods[k].n}</span><b>${fmt(prods[k].t)}</b></div>`).join('') +
+    '<p class="section-sub" style="margin:14px 0 6px;">Por cliente / mesa</p>' +
+    Object.keys(clientes).map(k=>`<div class="quick-total"><span>${escapeHtml(k)} · ${clientes[k].n} pedido${clientes[k].n===1?'':'s'}</span><b>${fmt(clientes[k].t)}</b></div>`).join('');
+}
+['Prev','Next','Hoy'].forEach(k=>{
+  const b = document.getElementById('resEmp'+k); if(!b) return;
+  b.addEventListener('click', ()=>{
+    currentVentasDate = k==='Hoy' ? todayStr() : shiftDate(currentVentasDate, k==='Prev' ? -1 : 1);
+    resetDraftOrder(); renderVentas(); updateResumen();
+  });
+});
 function updateResumen(){
   try{ renderAudit(); }catch(e){}
   const allVentas = Object.values(state.ventas).flat();
@@ -3163,11 +3201,7 @@ function updateResumen(){
     if(rCostoVentasHoy) rCostoVentasHoy.textContent = fmt(costoVentasHoy);
   }else{
     // cada empleado ve solo lo que él mismo ha vendido hoy, no lo de los demás
-    const misEntradas = state.ventasLog.filter(e=> e.date===todayStr() && (e.empleadoId ? e.empleadoId===currentEmployeeId : e.vendedor===currentEmployeeName));
-    const misVentasHoy = misEntradas.reduce((s,e)=> s + (Array.isArray(e.items) ? e.items.reduce((s2,i)=>s2+i.cantidad*i.precioPublico,0) : (e.cantidad||1)*e.valorUnidad), 0);
-    const misCostoHoy = misEntradas.reduce((s,e)=> s + (Array.isArray(e.items) ? e.items.reduce((s2,i)=>s2+i.cantidad*(i.valorUnidad||0),0) : 0), 0);
-    if(rVentasHoy) rVentasHoy.textContent = fmt(misVentasHoy);
-    if(rCostoVentasHoy) rCostoVentasHoy.textContent = fmt(misCostoHoy);
+    renderResumenColaborador();
   }
 }
 
