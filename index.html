@@ -516,6 +516,12 @@
 .ins-field{display:block;} .ins-field .lbl{display:block;font:700 10.5px 'Work Sans',sans-serif;color:#7a5a3a;margin-bottom:3px;text-transform:uppercase;letter-spacing:.2px;}
 .ins-field .money-field{display:flex;align-items:center;background:#FBF3E4;border-radius:10px;padding:0 6px;} .ins-field .money-field input{width:100%;min-width:0;border:0;background:transparent;padding:8px 2px;font:800 14px 'Work Sans',sans-serif;color:#2b1608;} .ins-field.gan .money-field{background:#E7F5E1;}
 .ins-empty{text-align:center;color:#7a5a3a;padding:18px;font-weight:600;}
+.share-box{background:#fff;border:2px solid #EFE2CB;border-radius:14px;padding:12px;margin:0 0 12px;}
+.share-quick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;}
+.share-list{max-height:280px;overflow:auto;border:2px solid #F1E6D2;border-radius:10px;}
+.share-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #F1E6D2;font:600 13px 'Work Sans',sans-serif;cursor:pointer;} .share-row:last-child{border-bottom:0;} .share-row.on{background:#FFF3E0;}
+.share-row input{width:20px;height:20px;flex:none;} .share-row .sd{flex:1;min-width:0;} .share-row .sc{color:#8a5a2b;font-weight:800;} .share-row .sp{color:#2a6aa8;font-weight:800;margin-left:8px;}
+.share-tot{font:700 13px 'Work Sans',sans-serif;color:#5b4330;margin-top:8px;line-height:1.6;}
 .audit-ok{background:#E6F4EA;border:2px solid #1F7A3E;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;color:#14532D;font-weight:600;}
 .cuadre-alert details{margin:4px 0;font-size:12px;} .cuadre-alert summary{cursor:pointer;font-weight:600;}
 
@@ -534,7 +540,7 @@
     <input type="password" id="loginPin" inputmode="numeric" autocomplete="off" placeholder="••••" maxlength="8">
     <button class="btn" id="loginBtn" type="button">Entrar</button>
     <div class="login-error" id="loginError"></div>
-    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v14 · 19-dic-2026 02:10</div>
+    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v16 · 22-dic-2026 23:20</div>
   </div>
 </div>
 <div class="wrap">
@@ -653,7 +659,7 @@
     <!-- VENTAS -->
     <section class="panel" id="panel-ventas">
       <div class="sheet">
-      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v14 · 19-dic-2026 02:10</div>
+      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v16 · 22-dic-2026 23:20</div>
       <p class="section-sub">Toca los productos para agregarlos rápido a la venta. Cada fecha tiene su propia hoja.</p>
 
       <div class="date-bar">
@@ -932,6 +938,19 @@
     <section class="panel" id="panel-resumen">
       <div class="sheet" data-admin-only="1">
       <p class="section-sub">Totales calculados en vivo a partir de las cuatro hojas.</p>
+      <div class="share-box">
+        <p class="section-sub" style="margin:0 0 6px;"><b>📤 Compartir cálculos por días</b> — marca los días que quieres mostrar (costo de lo vendido y pagos).</p>
+        <div class="share-quick">
+          <button class="btn ghost small" type="button" data-share-q="7">Últimos 7</button>
+          <button class="btn ghost small" type="button" data-share-q="15">Últimos 15</button>
+          <button class="btn ghost small" type="button" data-share-q="all">Todos</button>
+          <button class="btn ghost small" type="button" data-share-q="none">Ninguno</button>
+        </div>
+        <div id="shareDiasList" class="share-list"></div>
+        <div id="shareDiasTotales" class="share-tot"></div>
+        <button class="btn" id="shareDiasBtn" type="button" style="width:100%;margin-top:8px;">📤 Compartir imagen de los días marcados</button>
+      </div>
+      <button class="btn ghost" id="shareResAdmin" type="button" style="width:100%;margin:0 0 12px;">📤 Compartir resumen general (hoy y acumulado)</button>
       <div id="auditPanel"></div>
       <div class="cards">
         <div class="card ember"><div class="lbl">Ventas totales (precio público)</div><div class="val" id="r-ventas">$0</div></div>
@@ -979,6 +998,7 @@
         <div class="card"><div class="lbl">Pedidos registrados</div><div class="val" id="r-pedidos-hoy">0</div></div>
       </div>
       <div id="resEmpDetalle"></div>
+      <button class="btn" id="shareResEmp" type="button" style="width:100%;margin:14px 0 0;">📤 Compartir imagen del resumen</button>
       </div>
     </section>
 
@@ -3166,6 +3186,166 @@ function renderResumenColaborador(){
     resetDraftOrder(); renderVentas(); updateResumen();
   });
 });
+
+/* ---------- Compartir resumen como imagen ---------- */
+function dibujarResumenImagen(titulo, subtitulo, secciones){
+  // secciones: [{titulo, filas:[[etiqueta, valor, color?]], destacado?}]
+  const W=1080, pad=56, rowH=64, secH=70;
+  let H = 330 + 60;
+  secciones.forEach(s=>{ H += secH + s.filas.length*rowH + 26; });
+  const cv = document.createElement('canvas'); cv.width=W; cv.height=H;
+  const c = cv.getContext('2d');
+  const F = "'Work Sans', 'Segoe UI', Arial, sans-serif";
+  const rr=(x,y,w,hh,r)=>{ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+hh,r); c.arcTo(x+w,y+hh,x,y+hh,r); c.arcTo(x,y+hh,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); };
+  c.fillStyle='#FBF3E4'; c.fillRect(0,0,W,H);
+  c.fillStyle='#3A1D0E'; c.fillRect(0,0,W,250);
+  c.fillStyle='#E2481B'; c.fillRect(0,250,W,10);
+  const logo = document.getElementById('loginLogo');
+  let textX = pad;
+  if(logo && logo.complete && logo.naturalWidth){ const lh=170, lw=lh*logo.naturalWidth/logo.naturalHeight; try{ c.drawImage(logo, pad, 40, lw, lh); textX = pad+lw+36; }catch(e){} }
+  c.fillStyle='#fff'; c.textBaseline='alphabetic';
+  c.font='800 52px '+F; c.fillText(titulo, textX, 120, W-textX-pad);
+  c.font='600 32px '+F; c.fillStyle='#F3C9A8'; c.fillText(subtitulo, textX, 172, W-textX-pad);
+  let y=300;
+  secciones.forEach(s=>{
+    c.fillStyle='#7a2a10'; c.font='800 30px '+F; c.fillText(s.titulo.toUpperCase(), pad, y+34);
+    y += secH-14;
+    const bh = s.filas.length*rowH;
+    c.fillStyle='#fff'; rr(pad,y,W-2*pad,bh,22); c.fill();
+    c.strokeStyle='#EFE2CB'; c.lineWidth=3; c.stroke();
+    s.filas.forEach((f,i)=>{
+      const ry=y+i*rowH;
+      if(i>0){ c.strokeStyle='#F1E6D2'; c.lineWidth=2; c.beginPath(); c.moveTo(pad+24,ry); c.lineTo(W-pad-24,ry); c.stroke(); }
+      c.fillStyle='#5b4330'; c.font='600 30px '+F; c.textAlign='left'; c.fillText(String(f[0]), pad+28, ry+rowH/2+11, 560);
+      c.fillStyle=f[2]||'#2b1608'; c.font='800 34px '+F; c.textAlign='right'; c.fillText(String(f[1]), W-pad-28, ry+rowH/2+12);
+      c.textAlign='left';
+    });
+    y += bh + 40;
+  });
+  c.fillStyle='#9a8068'; c.font='600 24px '+F; c.textAlign='center';
+  c.fillText('La Chuzomanía · Coma bueno · '+new Date().toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'}), W/2, H-24);
+  return cv;
+}
+async function compartirCanvas(cv, nombre, titulo){
+  const blob = await new Promise(res=>cv.toBlob(res,'image/png'));
+  if(!blob){ alert('No se pudo crear la imagen.'); return; }
+  const file = new File([blob], nombre, {type:'image/png'});
+  try{
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:titulo}); return; }
+  }catch(err){ if(err && err.name==='AbortError') return; }
+  const url = URL.createObjectURL(blob); const a = document.createElement('a');
+  a.href=url; a.download=nombre; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 4000);
+}
+function resumenAdminImagen(){
+  const t = todayStr();
+  const allVentas = Object.values(state.ventas).flat();
+  const sum=(arr,f)=>arr.reduce((s,r)=>s+f(r),0);
+  const ventasTotal=sum(allVentas,r=>r.cantidad*r.precioPublico), costoTotal=sum(allVentas,r=>r.cantidad*r.valorUnidad), ganV=sum(allVentas,r=>r.cantidad*r.ganancia);
+  const allC=Object.values(state.compras).flat(), allP=Object.values(state.pagos).flat();
+  const cCV=sum(allC,r=>Number(r.canoViejo||0)), cMO=sum(allC,r=>Number(r.monteria||0)), pCV=sum(allP,r=>Number(r.canoViejo||0)), pMO=sum(allP,r=>Number(r.monteria||0));
+  const gan = ganV-cCV-cMO-pCV-pMO;
+  const vH=ensureVentasDate(t), vHoy=sum(vH,r=>r.cantidad*r.precioPublico), costoHoy=sum(vH,r=>r.cantidad*r.valorUnidad), ganHoyV=sum(vH,r=>r.cantidad*r.ganancia);
+  const cHoy=sum(ensureComprasDate(t),r=>Number(r.canoViejo||0)+Number(r.monteria||0)), pHoy=sum(ensurePagosDate(t),r=>Number(r.canoViejo||0)+Number(r.monteria||0));
+  const netaHoy=ganHoyV-cHoy-pHoy;
+  const verde='#1d7a2f', rojo='#b3261e';
+  return dibujarResumenImagen('Resumen del negocio', formatDateEs(t), [
+    {titulo:'Hoy', filas:[['Ventas (precio público)',fmt(vHoy)],['Costo de lo vendido',fmt(costoHoy)],['Compras',fmt(cHoy)],['Pagos',fmt(pHoy)],['Ganancia neta de hoy',fmt(netaHoy),netaHoy>=0?verde:rojo]]},
+    {titulo:'Acumulado', filas:[['Ventas totales',fmt(ventasTotal)],['Costo de lo vendido',fmt(costoTotal)],['Compras totales',fmt(cCV+cMO)],['Pagos totales',fmt(pCV+pMO)],['Ganancia estimada',fmt(gan),gan>=0?verde:rojo]]},
+    {titulo:'Por punto', filas:[['Compras · Caño Viejo',fmt(cCV)],['Compras · Montería',fmt(cMO)],['Pagos · Caño Viejo',fmt(pCV)],['Pagos · Montería',fmt(pMO)]]}
+  ]);
+}
+function resumenColaboradorImagen(){
+  const d=currentVentasDate;
+  const es=state.ventasLog.filter(e=> e.date===d && (e.empleadoId ? e.empleadoId===currentEmployeeId : e.vendedor===currentEmployeeName));
+  const porMetodo={}; es.forEach(e=>{ const k=e.metodo||'efectivo'; porMetodo[k]=(porMetodo[k]||0)+totalEntrada(e); });
+  const prods={}; es.forEach(e=>(e.items||[]).forEach(i=>{ const p=prods[i.producto]||(prods[i.producto]={n:0,t:0}); p.n+=Number(i.cantidad)||0; p.t+=(Number(i.cantidad)||0)*(Number(i.precioPublico)||0); }));
+  const sec=[{titulo:'Totales del día', filas:[['Ventas (precio público)',fmt(es.reduce((s,e)=>s+totalEntrada(e),0))],['Costo de lo vendido',fmt(es.reduce((s,e)=>s+costoEntrada(e),0))],['Pedidos registrados',String(es.length)]]}];
+  if(Object.keys(porMetodo).length) sec.push({titulo:'Cómo pagaron', filas:Object.keys(porMetodo).map(k=>[metodoLabel(k),fmt(porMetodo[k])])});
+  const pk=Object.keys(prods).sort((a,b)=>prods[b].n-prods[a].n).slice(0,12);
+  if(pk.length) sec.push({titulo:'Productos vendidos', filas:pk.map(k=>[k+' × '+prods[k].n,fmt(prods[k].t)])});
+  return dibujarResumenImagen('Resumen de '+(currentEmployeeName||'ventas'), formatDateEs(d), sec);
+}
+document.getElementById('shareResAdmin').addEventListener('click', ()=>compartirCanvas(resumenAdminImagen(), 'resumen-chuzomania-'+todayStr()+'.png', 'Resumen La Chuzomanía'));
+document.getElementById('shareResEmp').addEventListener('click', ()=>compartirCanvas(resumenColaboradorImagen(), 'resumen-'+currentVentasDate+'.png', 'Resumen de ventas'));
+
+
+/* ---------- Compartir cálculos por días (costo de lo vendido y pagos) ---------- */
+let shareSel = null;   // Set de fechas marcadas
+function datosPorDia(){
+  const fechas = new Set([...Object.keys(state.ventas), ...Object.keys(state.pagos), ...Object.keys(state.compras)]);
+  const out = [];
+  fechas.forEach(d=>{
+    const costo = (state.ventas[d]||[]).reduce((s,r)=>s+(Number(r.cantidad)||0)*(Number(r.valorUnidad)||0),0);
+    const pagos = (state.pagos[d]||[]).reduce((s,r)=>s+(Number(r.canoViejo)||0)+(Number(r.monteria)||0),0);
+    const compras = (state.compras[d]||[]).reduce((s,r)=>s+(Number(r.canoViejo)||0)+(Number(r.monteria)||0),0);
+    if(costo||pagos||compras) out.push({d,costo,pagos,compras});
+  });
+  return out.sort((a,b)=>a.d<b.d?1:-1);   // más reciente primero
+}
+function cap1(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+function renderShareDias(){
+  const box = document.getElementById('shareDiasList'); if(!box) return;
+  const datos = datosPorDia();
+  if(shareSel===null) shareSel = new Set(datos.slice(0,7).map(x=>x.d));
+  box.innerHTML = datos.length ? datos.map(x=>`<label class="share-row${shareSel.has(x.d)?' on':''}"><input type="checkbox" data-sd="${x.d}"${shareSel.has(x.d)?' checked':''}><span class="sd">${escapeHtml(cap1(formatDateEs(x.d)))}</span><span class="sc">${fmt(x.costo)}</span><span class="sp">${fmt(x.pagos)}</span></label>`).join('') : '<div class="ins-empty">Todavía no hay días con datos.</div>';
+  actualizarShareTotales(datos);
+}
+function actualizarShareTotales(datos){
+  datos = datos || datosPorDia();
+  const sel = datos.filter(x=>shareSel.has(x.d));
+  const c=sel.reduce((s,x)=>s+x.costo,0), p=sel.reduce((s,x)=>s+x.pagos,0), co=sel.reduce((s,x)=>s+x.compras,0);
+  const el = document.getElementById('shareDiasTotales');
+  if(el) el.innerHTML = `${sel.length} día${sel.length===1?'':'s'} marcado${sel.length===1?'':'s'} (${datos.length-sel.length} desmarcados)<br>Costo de lo vendido: <b>${fmt(c)}</b> · Pagos: <b>${fmt(p)}</b> · Compras: <b>${fmt(co)}</b><br>Saldo pendiente: <b>${fmt(c-co-p)}</b>`;
+}
+document.getElementById('shareDiasList').addEventListener('change', e=>{
+  const d = e.target.dataset && e.target.dataset.sd; if(!d) return;
+  if(e.target.checked) shareSel.add(d); else shareSel.delete(d);
+  e.target.closest('.share-row').classList.toggle('on', e.target.checked);
+  actualizarShareTotales();
+});
+document.querySelectorAll('[data-share-q]').forEach(b=>b.addEventListener('click', ()=>{
+  const datos = datosPorDia(), q=b.dataset.shareQ;
+  shareSel = new Set(q==='none' ? [] : q==='all' ? datos.map(x=>x.d) : datos.slice(0,Number(q)).map(x=>x.d));
+  renderShareDias();
+}));
+function imagenDiasCanvas(){
+  const datos = datosPorDia(); const sel = datos.filter(x=>shareSel.has(x.d)).sort((a,b)=>a.d<b.d?-1:1);
+  const costo=sel.reduce((s,x)=>s+x.costo,0), pagos=sel.reduce((s,x)=>s+x.pagos,0), compras=sel.reduce((s,x)=>s+x.compras,0), saldo=costo-compras-pagos;
+  const W=1080, pad=52, rowH=66; const F="'Work Sans','Segoe UI',Arial,sans-serif";
+  const H = 380 + sel.length*rowH + 40 + 4*rowH + 60;
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const c=cv.getContext('2d');
+  c.fillStyle='#FBF3E4'; c.fillRect(0,0,W,H); c.textBaseline='alphabetic';
+  c.fillStyle='#E2481B'; c.font='800 64px '+F; c.fillText('Chuzomanía', pad, 100);
+  c.fillStyle='#2b1608'; c.font='800 34px '+F; c.fillText('Costo de lo vendido y pagos — '+sel.length+' día'+(sel.length===1?'':'s'), pad, 156);
+  c.fillStyle='#7a6a58'; c.font='500 28px '+F; c.fillText('Mostrando '+sel.length+' día'+(sel.length===1?'':'s')+' ('+(datos.length-sel.length)+' día'+((datos.length-sel.length)===1?'':'s')+' desmarcado'+((datos.length-sel.length)===1?'':'s')+').', pad, 202);
+  const line=(y,w=3,col='#E3D3B8')=>{ c.strokeStyle=col; c.lineWidth=w; c.beginPath(); c.moveTo(pad,y); c.lineTo(W-pad,y); c.stroke(); };
+  line(236,3);
+  const X1=640, X2=W-pad;
+  c.fillStyle='#7a6a58'; c.font='800 24px '+F; c.textAlign='left'; c.fillText('DÍA', pad, 296);
+  c.textAlign='right'; c.fillText('COSTO DE LO VENDIDO', X1+170, 296); c.fillText('PAGOS', X2, 296);
+  let y=316;
+  sel.forEach(x=>{
+    c.textAlign='left'; c.fillStyle='#2b1608'; c.font='700 30px '+F; c.fillText(cap1(formatDateEs(x.d)), pad, y+rowH/2+12);
+    c.textAlign='right'; c.font='800 30px '+F; c.fillStyle='#8a5a2b'; c.fillText(fmt(x.costo), X1+170, y+rowH/2+12); c.fillStyle='#2a6aa8'; c.fillText(fmt(x.pagos), X2, y+rowH/2+12);
+    y+=rowH; line(y,2,'#F1E6D2');
+  });
+  y+=30; line(y,3); y+=6;
+  const tot=[['Costo de lo vendido (total)',fmt(costo),'#8a5a2b'],['Pagos totales',fmt(pagos),'#2a6aa8'],['Compras totales',fmt(compras),'#2e7d32'],['Saldo pendiente (se debe)',fmt(saldo),'#b3261e']];
+  tot.forEach((t,i)=>{
+    if(i===3){ line(y,2,'#E3D3B8'); }
+    c.textAlign='left'; c.fillStyle='#2b1608'; c.font='800 30px '+F; c.fillText(t[0], pad, y+rowH/2+12);
+    c.textAlign='right'; c.fillStyle=t[2]; c.font='800 38px '+F; c.fillText(t[1], X2, y+rowH/2+14);
+    y+=rowH;
+  });
+  return {cv, n:sel.length};
+}
+document.getElementById('shareDiasBtn').addEventListener('click', ()=>{
+  if(!shareSel || !shareSel.size){ alert('Marca al menos un día para compartir.'); return; }
+  const r = imagenDiasCanvas();
+  compartirCanvas(r.cv, 'costo-y-pagos-'+r.n+'-dias.png', 'Costo de lo vendido y pagos — '+r.n+' días');
+});
+
 function updateResumen(){
   try{ renderAudit(); }catch(e){}
   const allVentas = Object.values(state.ventas).flat();
@@ -3188,6 +3368,7 @@ function updateResumen(){
   const pagosHoy = ensurePagosDate(todayStr()).reduce((s,r)=>s+Number(r.canoViejo||0)+Number(r.monteria||0),0);
   const gananciaNetaHoy = gananciaHoy - comprasHoy - pagosHoy;
 
+  if(currentRole==='admin'){ try{ const sig=JSON.stringify(datosPorDia()); if(sig!==window._shareSig){ window._shareSig=sig; renderShareDias(); } }catch(e){} }
   document.getElementById('r-ventas').textContent = fmt(ventasTotal);
   const rCostoVentas = document.getElementById('r-costo-ventas');
   if(rCostoVentas) rCostoVentas.textContent = fmt(costoVentasTotal);
