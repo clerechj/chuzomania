@@ -522,6 +522,12 @@
 .share-row{display:flex;align-items:center;gap:6px;padding:8px 8px;border-bottom:1px solid #F1E6D2;font:600 12px 'Work Sans',sans-serif;cursor:pointer;white-space:nowrap;} .share-row:last-child{border-bottom:0;} .share-row.on{background:#FFF3E0;}
 .share-row input{width:18px;height:18px;flex:none;} .share-row .sd{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;} .share-row .sc{color:#8a5a2b;font-weight:800;} .share-row .sp{color:#2a6aa8;font-weight:800;margin-left:2px;} .share-row .sk{color:#2e7d32;font-weight:800;margin-left:2px;} .share-row .sc,.share-row .sp,.share-row .sk{flex:none;font-size:11px;} .share-row{gap:4px;} .share-leg{font:700 11px 'Work Sans',sans-serif;margin:0 0 6px;} .share-leg .sc{color:#8a5a2b;} .share-leg .sp{color:#2a6aa8;} .share-leg .sk{color:#2e7d32;}
 .share-tot{font:700 13px 'Work Sans',sans-serif;color:#5b4330;margin-top:8px;line-height:1.6;}
+.metodo-fiado{border-color:#B8860B !important;} .metodo-fiado.active{background:#B8860B !important;color:#fff !important;}
+.fiado-box{background:#FFF8E1;border:2px solid #E0B84A;border-radius:14px;padding:10px 12px;margin:0 0 12px;} .fiado-box>summary{cursor:pointer;font:800 14px 'Work Sans',sans-serif;color:#6b4c00;}
+.fiado-cli{border-top:1px solid #F0DFA8;padding:8px 0 2px;margin-top:8px;} .fiado-cli-head{display:flex;align-items:center;gap:8px;font:800 14px 'Work Sans',sans-serif;} .fiado-cli-head .nm{flex:1;min-width:0;} .fiado-cli-head .btn{padding:6px 10px;font-size:12px;white-space:nowrap;}
+.fiado-line{display:flex;align-items:center;gap:8px;padding:6px 0;font:600 12.5px 'Work Sans',sans-serif;color:#5b4330;} .fiado-line .fl-main{flex:1;min-width:0;} .fiado-line small{display:block;color:#8a7440;} .fiado-line b{white-space:nowrap;} .fiado-line .btn{padding:5px 9px;font-size:12px;white-space:nowrap;}
+.fiado-mini{width:100%;margin:0 0 10px;background:#FFF8E1;border:2px solid #E0B84A;color:#6b4c00;border-radius:12px;padding:10px;font:800 13px 'Work Sans',sans-serif;cursor:pointer;text-align:left;}
+.pick-ov{position:fixed;inset:0;background:rgba(30,15,5,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;} .pick-box{background:#fff;border-radius:16px;padding:16px;max-width:340px;width:100%;} .pick-box h4{margin:0 0 4px;font:800 16px 'Work Sans',sans-serif;} .pick-box p{margin:0 0 12px;font:600 13px 'Work Sans',sans-serif;color:#5b4330;} .pick-box .btn{width:100%;margin:0 0 8px;}
 .audit-ok{background:#E6F4EA;border:2px solid #1F7A3E;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;color:#14532D;font-weight:600;}
 .cuadre-alert details{margin:4px 0;font-size:12px;} .cuadre-alert summary{cursor:pointer;font-weight:600;}
 
@@ -540,7 +546,7 @@
     <input type="password" id="loginPin" inputmode="numeric" autocomplete="off" placeholder="••••" maxlength="8">
     <button class="btn" id="loginBtn" type="button">Entrar</button>
     <div class="login-error" id="loginError"></div>
-    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v21 · 23-dic-2026 12:05</div>
+    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v23 · 23-dic-2026 13:40</div>
   </div>
 </div>
 <div class="wrap">
@@ -648,7 +654,7 @@
     <!-- VENTAS -->
     <section class="panel" id="panel-ventas">
       <div class="sheet">
-      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v21 · 23-dic-2026 12:05</div>
+      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v23 · 23-dic-2026 13:40</div>
       <p class="section-sub">Toca los productos para agregarlos rápido a la venta. Cada fecha tiene su propia hoja.</p>
 
       <div class="date-bar">
@@ -679,6 +685,7 @@
         <div class="venta-grid" id="ventaQuickGrid"></div>
 
         <div class="open-tabs" id="ventaOpenTabs"></div>
+        <div id="ventaFiadoMini"></div>
 
         <div class="draft-card">
           <p class="section-sub" style="margin:0 0 8px;">Pedido actual — toca varios productos si es una mesa o familia</p>
@@ -698,7 +705,9 @@
               <svg class="metodo-icon" width="15" height="15" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="#FF441F"/><text x="12" y="17" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">R</text></svg>
               Rappi
             </button>
+            <button class="metodo-btn metodo-fiado" data-metodo="fiado" type="button">📒 Fiado</button>
           </div>
+          <div id="ventaFiadoAviso" class="fecha-aviso" style="display:none;">📒 <b>Venta fiada:</b> el cliente se lleva el pedido y queda debiendo. Escribe su <b>nombre</b> arriba para poder cobrarle después.</div>
           <div class="draft-actions">
             <button class="btn ghost" id="ventaParkBtn" type="button">🕓 Guardar para después</button>
           </div>
@@ -711,6 +720,7 @@
 
       <!-- Vista: Ventas registradas hoy -->
       <div id="ventas-view-historial" style="display:none;">
+        <div id="ventaFiadoPanel"></div>
         <div id="ventaVendedorFiltro"></div>
         <div class="quick-total">
           <span id="ventaTotLabel">Total vendido hoy (precio público)</span>
@@ -945,6 +955,7 @@
       <div class="cards">
         <div class="card ember"><div class="lbl">Ventas totales (precio público)</div><div class="val" id="r-ventas">$0</div></div>
         <div class="card c-costo"><div class="lbl">Costo de lo vendido (precio costo)</div><div class="val" id="r-costo-ventas">$0</div></div>
+        <div class="card c-pagos"><div class="lbl">📒 Fiado por cobrar (clientes que te deben)</div><div class="val" id="r-fiado-cobrar">$0</div></div>
         <div class="card c-compras"><div class="lbl">Compras totales</div><div class="val" id="r-compras">$0</div></div>
         <div class="card c-pagos"><div class="lbl">Pagos totales</div><div class="val" id="r-pagos">$0</div></div>
         <div class="card c-pagos"><div class="lbl">Pagos de hoy</div><div class="val" id="r-pagos-hoy">$0</div></div>
@@ -1209,10 +1220,12 @@ let currentRole = null; // 'admin' | 'empleado'
 let currentEmployeeId = null;
 let currentEmployeeName = '';
 let draftOrder = []; // pedido actual en construcción (aún sin confirmar): [{rowId, producto, precioPublico, cantidad}]
+let ventaFiado = false;   // solo de este pedido; se apaga solo después de cada venta
 let activeTabId = null;   // cuenta abierta que se está editando (sigue guardada en la base hasta cobrarla)
 function resetDraftOrder(){
   draftOrder = [];
   activeTabId = null;
+  ventaFiado = false; try{ syncVentaMetodoToggle(); }catch(e){}
   const ci = document.getElementById('ventaClienteInput');
   if(ci) ci.value = '';
 }
@@ -2016,17 +2029,25 @@ document.getElementById('ventasViewToggle').addEventListener('click', e=>{
 });
 function syncVentaMetodoToggle(){
   document.querySelectorAll('#ventaMetodoToggle .metodo-btn').forEach(b=>{
-    b.classList.toggle('active', b.dataset.metodo===state.uiPrefs.ventaMetodo);
+    b.classList.toggle('active', b.dataset.metodo==='fiado' ? ventaFiado : (!ventaFiado && b.dataset.metodo===state.uiPrefs.ventaMetodo));
   });
+  const av = document.getElementById('ventaFiadoAviso'); if(av) av.style.display = ventaFiado ? '' : 'none';
 }
 document.getElementById('ventaMetodoToggle').addEventListener('click', e=>{
   const btn = e.target.closest('.metodo-btn');
   if(!btn) return;
+  if(btn.dataset.metodo==='fiado'){
+    ventaFiado = !ventaFiado; syncVentaMetodoToggle();
+    if(ventaFiado && !document.getElementById('ventaClienteInput').value.trim()) document.getElementById('ventaClienteInput').focus();
+    return;
+  }
+  ventaFiado = false;
   state.uiPrefs.ventaMetodo = btn.dataset.metodo;
   syncVentaMetodoToggle();
   scheduleSave('ventas');
 });
-function metodoLabel(m){ return m==='nequi' ? '🟣 Nequi' : m==='rappi' ? '🟠 Rappi' : '💵 Efectivo'; }
+function metodoLabel(m){ return m==='nequi' ? '🟣 Nequi' : m==='rappi' ? '🟠 Rappi' : m==='fiado' ? '📒 Fiado (por cobrar)' : m==='fiado-cobrado' ? '📒 Fiado (ya cobrado)' : '💵 Efectivo'; }
+function metodoEfectivo(e){ return e.metodo==='fiado' ? (e.fiadoPagado ? 'fiado-cobrado' : 'fiado') : (e.metodo||'efectivo'); }
 function renderVentaQuickGrid(filter){
   const grid = document.getElementById('ventaQuickGrid');
   const list = ensureVentasDate(currentVentasDate);
@@ -2289,8 +2310,9 @@ document.getElementById('ventaClienteInput').addEventListener('input', ()=>syncA
 document.getElementById('ventaConfirmBtn').addEventListener('click', ()=>{
   if(!draftOrder.length) return;
   const list = ensureVentasDate(currentVentasDate);
-  const metodo = state.uiPrefs.ventaMetodo;
+  const metodo = ventaFiado ? 'fiado' : state.uiPrefs.ventaMetodo;
   const cliente = document.getElementById('ventaClienteInput').value.trim();
+  if(metodo==='fiado' && !cliente){ alert('Para una venta FIADA escribe el nombre del cliente, así sabes a quién cobrarle.'); document.getElementById('ventaClienteInput').focus(); return; }
   const faltan = draftOrder.filter(item=>!list.some(r=>r.id===item.rowId));
   if(faltan.length){ alert('No se pudo cobrar: estos productos ya no están en la lista de este día: '+faltan.map(f=>f.producto).join(', ')+'.\nLa cuenta NO se borró.'); return; }
   const items = [];
@@ -2298,7 +2320,7 @@ document.getElementById('ventaConfirmBtn').addEventListener('click', ()=>{
     const row = list.find(r=>r.id===item.rowId);
     if(!row) return;
     row.cantidad = (Number(row.cantidad)||0) + item.cantidad;
-    row.metodo = metodo;
+    if(metodo!=='fiado') row.metodo = metodo;
     if(row.stock != null){
       row.stock = Math.max(0, row.stock - item.cantidad);
       if(row.stock===0) row.disponible = false;
@@ -2307,8 +2329,10 @@ document.getElementById('ventaConfirmBtn').addEventListener('click', ()=>{
   });
   const total = items.reduce((s,i)=>s+i.cantidad*i.precioPublico,0);
   const vendedor = currentRole==='admin' ? 'Administrador' : currentEmployeeName;
-  state.ventasLog.push({id:newId('r'), date:currentVentasDate, cliente, metodo, items, total, ts:Date.now(), vendedor, empleadoId: currentEmployeeId});
-  if(state.ventasLog.length > 400) state.ventasLog.splice(0, state.ventasLog.length-400);
+  const entrada = {id:newId('r'), date:currentVentasDate, cliente, metodo, items, total, ts:Date.now(), vendedor, empleadoId: currentEmployeeId};
+  if(metodo==='fiado') entrada.fiadoPagado = false;
+  state.ventasLog.push(entrada);
+  recortarVentasLog();
   if(activeTabId) state.openTabs = state.openTabs.filter(t=>t.id!==activeTabId);   // recién ahora se quita la cuenta abierta
   resetDraftOrder();
   renderVentaQuickGrid(document.getElementById('ventaQuickSearch').value);
@@ -2317,6 +2341,61 @@ document.getElementById('ventaConfirmBtn').addEventListener('click', ()=>{
   renderInventario();
   updateVentasFooter();
   renderVentasDateChips();
+  scheduleSave('ventas');
+});
+function recortarVentasLog(){
+  // tope de 400 ventas en la bitácora, pero NUNCA se descarta un fiado que todavía no se ha cobrado
+  let exceso = state.ventasLog.length - 400;
+  if(exceso<=0) return;
+  state.ventasLog = state.ventasLog.filter(e=>{ if(exceso>0 && !(e.metodo==='fiado' && !e.fiadoPagado)){ exceso--; return false; } return true; });
+}
+function misVentasLog(){
+  return currentRole==='admin' ? state.ventasLog : state.ventasLog.filter(e=> e.empleadoId ? e.empleadoId===currentEmployeeId : e.vendedor===currentEmployeeName);
+}
+function fiadosPorCobrar(){ return misVentasLog().filter(e=>e.metodo==='fiado' && !e.fiadoPagado); }
+function resumenItems(e){ return (e.items||[]).map(i=>(i.cantidad>1?i.cantidad+'× ':'')+i.producto).join(', '); }
+function renderFiadoPanel(){
+  const box = document.getElementById('ventaFiadoPanel'), mini = document.getElementById('ventaFiadoMini');
+  const p = fiadosPorCobrar();
+  if(mini){
+    const tot0 = p.reduce((s,e)=>s+totalEntrada(e),0);
+    mini.innerHTML = p.length ? `<button class="fiado-mini" type="button" data-fiado-ver="1">📒 Fiado por cobrar: ${fmt(tot0)} · ${new Set(p.map(e=>(e.cliente||'').trim().toLowerCase())).size} cliente(s) — toca para ver</button>` : '';
+  }
+  if(!box) return;
+  if(!p.length){ box.innerHTML = ''; return; }
+  const grupos = new Map();
+  p.forEach(e=>{ const k=(e.cliente||'').trim().toLowerCase()||'(sin nombre)'; if(!grupos.has(k)) grupos.set(k,{nombre:(e.cliente||'').trim()||'(sin nombre)',es:[]}); grupos.get(k).es.push(e); });
+  const tot = p.reduce((s,e)=>s+totalEntrada(e),0);
+  const abierto = box.querySelector('details') ? box.querySelector('details').open : true;
+  box.innerHTML = `<details class="fiado-box"${abierto?' open':''}><summary>📒 Fiado por cobrar: ${fmt(tot)} · ${grupos.size} cliente${grupos.size===1?'':'s'}</summary>` +
+    [...grupos.entries()].sort((a,b)=>a[1].nombre.localeCompare(b[1].nombre)).map(([k,g])=>{
+      const t = g.es.reduce((s,e)=>s+totalEntrada(e),0);
+      return `<div class="fiado-cli"><div class="fiado-cli-head"><span class="nm">${escapeHtml(g.nombre)} · ${fmt(t)}</span><button class="btn small" type="button" data-fiado-cli="${escapeHtml(k)}">💵 Cobrar todo</button></div>` +
+        g.es.slice().sort((a,b)=>String(a.date)<String(b.date)?-1:1).map(e=>`<div class="fiado-line"><div class="fl-main">${escapeHtml(resumenItems(e))}<small>${escapeHtml(formatDateEs(e.date))}${currentRole==='admin' && e.vendedor ? ' · '+escapeHtml(e.vendedor) : ''}</small></div><b>${fmt(totalEntrada(e))}</b><button class="btn ghost small" type="button" data-fiado-cobrar="${e.id}">Cobrar</button></div>`).join('') + '</div>';
+    }).join('') + '</details>';
+}
+function pedirMetodoCobro(titulo, detalle){
+  return new Promise(resolve=>{
+    const ov = document.createElement('div'); ov.className = 'pick-ov';
+    ov.innerHTML = `<div class="pick-box"><h4>${escapeHtml(titulo)}</h4><p>${escapeHtml(detalle)}<br>¿Con qué te pagó?</p><button class="btn" data-pick="efectivo" type="button">💵 Efectivo</button><button class="btn" data-pick="nequi" type="button">🟣 Nequi</button><button class="btn" data-pick="rappi" type="button">🟠 Rappi</button><button class="btn ghost" data-pick="" type="button">Cancelar</button></div>`;
+    ov.addEventListener('click', ev=>{ const b = ev.target.closest('[data-pick]'); if(!b && ev.target!==ov) return; ov.remove(); resolve(b ? (b.dataset.pick||null) : null); });
+    document.body.appendChild(ov);
+  });
+}
+document.addEventListener('click', async ev=>{
+  if(ev.target.closest && ev.target.closest('[data-fiado-ver]')){ const t = document.querySelector('#ventasViewToggle [data-view="historial"]'); if(t) t.click(); return; }
+  const uno = ev.target.closest && ev.target.closest('[data-fiado-cobrar]');
+  const cli = ev.target.closest && ev.target.closest('[data-fiado-cli]');
+  if(!uno && !cli) return;
+  const pend = fiadosPorCobrar();
+  const sel = uno ? pend.filter(e=>e.id===uno.dataset.fiadoCobrar) : pend.filter(e=>((e.cliente||'').trim().toLowerCase()||'(sin nombre)')===cli.dataset.fiadoCli);
+  if(!sel.length) return;
+  const total = sel.reduce((s,e)=>s+totalEntrada(e),0);
+  const nombre = (sel[0].cliente||'').trim()||'(sin nombre)';
+  const metodo = await pedirMetodoCobro('Cobrar a '+nombre+': '+fmt(total), sel.length===1 ? resumenItems(sel[0]) : sel.length+' ventas fiadas');
+  if(!metodo) return;
+  sel.forEach(e=>{ const orig = state.ventasLog.find(x=>x.id===e.id); if(orig){ orig.fiadoPagado = true; orig.cobroMetodo = metodo; orig.cobroFecha = todayStr(); } });
+  renderVentaQuickList(); updateVentasFooter(); try{ updateResumen(); }catch(e){}
   scheduleSave('ventas');
 });
 function renderClientesResumen(){
@@ -2388,6 +2467,7 @@ document.addEventListener('click', e=>{
   scheduleSave('ventas');
 });
 function renderVentaQuickList(){
+  renderFiadoPanel();
   renderVendedorFiltro();
   renderCuadre();
   renderClientesResumen();
@@ -2409,7 +2489,7 @@ function renderVentaQuickList(){
       const resumen = e.items.map(i=> (i.cantidad>1 ? i.cantidad+'× ' : '') + i.producto).join(', ');
       const nombre = e.cliente ? escapeHtml(e.cliente) : 'Venta rápida';
       return `<div class="quick-item">
-          <div class="qi-name">${nombre}<span class="qi-time">${time} · ${metodoLabel(e.metodo)}${quien} · ${escapeHtml(resumen)}</span></div>
+          <div class="qi-name">${nombre}<span class="qi-time">${time} · ${metodoLabel(metodoEfectivo(e))}${quien} · ${escapeHtml(resumen)}</span></div>
           <div class="qi-price">${fmt(e.total)}</div>
           <button class="del-btn" data-undo="${e.id}">✕</button>
         </div>`;
@@ -2417,7 +2497,7 @@ function renderVentaQuickList(){
     // formato anterior (una línea por producto) — se mantiene por compatibilidad con ventas ya guardadas
     const cant = e.cantidad || 1;
     return `<div class="quick-item">
-        <div class="qi-name">${cant>1 ? cant+'× ' : ''}${escapeHtml(e.producto)}<span class="qi-time">${time} · ${metodoLabel(e.metodo)}${quien}</span></div>
+        <div class="qi-name">${cant>1 ? cant+'× ' : ''}${escapeHtml(e.producto)}<span class="qi-time">${time} · ${metodoLabel(metodoEfectivo(e))}${quien}</span></div>
         <div class="qi-price">${fmt(cant*e.valorUnidad)}</div>
         <button class="del-btn" data-undo="${e.id}">✕</button>
       </div>`;
@@ -3217,7 +3297,7 @@ function renderResumenColaborador(){
   set('r-pedidos-hoy', String(es.length));
   const box = document.getElementById('resEmpDetalle'); if(!box) return;
   if(!es.length){ box.innerHTML = '<div class="venta-empty" style="margin-top:12px;">Todavía no hay ventas registradas a tu nombre este día.</div>'; return; }
-  const porMetodo = {}; es.forEach(e=>{ const k=e.metodo||'efectivo'; porMetodo[k]=(porMetodo[k]||0)+totalEntrada(e); });
+  const porMetodo = {}; es.forEach(e=>{ const k=metodoEfectivo(e); porMetodo[k]=(porMetodo[k]||0)+totalEntrada(e); });
   const prods = {}; es.forEach(e=>(e.items||[]).forEach(i=>{ const p=prods[i.producto]||(prods[i.producto]={n:0,t:0}); p.n+=Number(i.cantidad)||0; p.t+=(Number(i.cantidad)||0)*(Number(i.precioPublico)||0); }));
   const clientes = {}; es.forEach(e=>{ const k=(e.cliente||'').trim()||'Sin nombre'; const c=clientes[k]||(clientes[k]={n:0,t:0}); c.n++; c.t+=totalEntrada(e); });
   box.innerHTML =
@@ -3307,7 +3387,7 @@ function resumenAdminImagen(){
 function resumenColaboradorImagen(){
   const d=currentVentasDate;
   const es=state.ventasLog.filter(e=> e.date===d && (e.empleadoId ? e.empleadoId===currentEmployeeId : e.vendedor===currentEmployeeName));
-  const porMetodo={}; es.forEach(e=>{ const k=e.metodo||'efectivo'; porMetodo[k]=(porMetodo[k]||0)+totalEntrada(e); });
+  const porMetodo={}; es.forEach(e=>{ const k=metodoEfectivo(e); porMetodo[k]=(porMetodo[k]||0)+totalEntrada(e); });
   const prods={}; es.forEach(e=>(e.items||[]).forEach(i=>{ const p=prods[i.producto]||(prods[i.producto]={n:0,t:0}); p.n+=Number(i.cantidad)||0; p.t+=(Number(i.cantidad)||0)*(Number(i.precioPublico)||0); }));
   const sec=[{titulo:'Totales del día', filas:[['Ventas (precio público)',fmt(es.reduce((s,e)=>s+totalEntrada(e),0))],['Costo de lo vendido',fmt(es.reduce((s,e)=>s+costoEntrada(e),0))],['Pedidos registrados',String(es.length)]]}];
   if(Object.keys(porMetodo).length) sec.push({titulo:'Cómo pagaron', filas:Object.keys(porMetodo).map(k=>[metodoLabel(k),fmt(porMetodo[k])])});
@@ -3397,6 +3477,7 @@ document.getElementById('shareDiasBtn').addEventListener('click', ()=>{
 
 function updateResumen(){
   try{ renderAudit(); }catch(e){}
+  try{ const f=document.getElementById('r-fiado-cobrar'); if(f) f.textContent = fmt(state.ventasLog.filter(e=>e.metodo==='fiado' && !e.fiadoPagado).reduce((s,e)=>s+totalEntrada(e),0)); }catch(e){}
   const allVentas = Object.values(state.ventas).flat();
   const ventasTotal = allVentas.reduce((s,r)=>s+r.cantidad*r.precioPublico,0);
   const costoVentasTotal = allVentas.reduce((s,r)=>s+r.cantidad*r.valorUnidad,0);
