@@ -519,8 +519,8 @@
 .share-box{background:#fff;border:2px solid #EFE2CB;border-radius:14px;padding:12px;margin:0 0 12px;}
 .share-quick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;}
 .share-list{max-height:280px;overflow:auto;border:2px solid #F1E6D2;border-radius:10px;}
-.share-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #F1E6D2;font:600 13px 'Work Sans',sans-serif;cursor:pointer;} .share-row:last-child{border-bottom:0;} .share-row.on{background:#FFF3E0;}
-.share-row input{width:20px;height:20px;flex:none;} .share-row .sd{flex:1;min-width:0;} .share-row .sc{color:#8a5a2b;font-weight:800;} .share-row .sp{color:#2a6aa8;font-weight:800;margin-left:8px;}
+.share-row{display:flex;align-items:center;gap:6px;padding:8px 8px;border-bottom:1px solid #F1E6D2;font:600 12px 'Work Sans',sans-serif;cursor:pointer;white-space:nowrap;} .share-row:last-child{border-bottom:0;} .share-row.on{background:#FFF3E0;}
+.share-row input{width:18px;height:18px;flex:none;} .share-row .sd{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;} .share-row .sc{color:#8a5a2b;font-weight:800;} .share-row .sp{color:#2a6aa8;font-weight:800;margin-left:2px;} .share-row .sk{color:#2e7d32;font-weight:800;margin-left:2px;} .share-row .sc,.share-row .sp,.share-row .sk{flex:none;font-size:11px;} .share-row{gap:4px;} .share-leg{font:700 11px 'Work Sans',sans-serif;margin:0 0 6px;} .share-leg .sc{color:#8a5a2b;} .share-leg .sp{color:#2a6aa8;} .share-leg .sk{color:#2e7d32;}
 .share-tot{font:700 13px 'Work Sans',sans-serif;color:#5b4330;margin-top:8px;line-height:1.6;}
 .audit-ok{background:#E6F4EA;border:2px solid #1F7A3E;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;color:#14532D;font-weight:600;}
 .cuadre-alert details{margin:4px 0;font-size:12px;} .cuadre-alert summary{cursor:pointer;font-weight:600;}
@@ -540,7 +540,7 @@
     <input type="password" id="loginPin" inputmode="numeric" autocomplete="off" placeholder="••••" maxlength="8">
     <button class="btn" id="loginBtn" type="button">Entrar</button>
     <div class="login-error" id="loginError"></div>
-    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v16 · 22-dic-2026 23:20</div>
+    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v18 · 23-dic-2026 10:25</div>
   </div>
 </div>
 <div class="wrap">
@@ -659,7 +659,7 @@
     <!-- VENTAS -->
     <section class="panel" id="panel-ventas">
       <div class="sheet">
-      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v16 · 22-dic-2026 23:20</div>
+      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v18 · 23-dic-2026 10:25</div>
       <p class="section-sub">Toca los productos para agregarlos rápido a la venta. Cada fecha tiene su propia hoja.</p>
 
       <div class="date-bar">
@@ -939,13 +939,14 @@
       <div class="sheet" data-admin-only="1">
       <p class="section-sub">Totales calculados en vivo a partir de las cuatro hojas.</p>
       <div class="share-box">
-        <p class="section-sub" style="margin:0 0 6px;"><b>📤 Compartir cálculos por días</b> — marca los días que quieres mostrar (costo de lo vendido y pagos).</p>
+        <p class="section-sub" style="margin:0 0 6px;"><b>📤 Compartir cálculos por días</b> — marca los días que quieres mostrar (costo de lo vendido y pagos; en la imagen las compras salen solo como total).</p>
         <div class="share-quick">
           <button class="btn ghost small" type="button" data-share-q="7">Últimos 7</button>
           <button class="btn ghost small" type="button" data-share-q="15">Últimos 15</button>
           <button class="btn ghost small" type="button" data-share-q="all">Todos</button>
           <button class="btn ghost small" type="button" data-share-q="none">Ninguno</button>
         </div>
+        <div class="share-leg"><span class="sc">■ Costo de lo vendido</span> · <span class="sp">■ Pagos</span> · <span class="sk">■ Compras</span></div>
         <div id="shareDiasList" class="share-list"></div>
         <div id="shareDiasTotales" class="share-tot"></div>
         <button class="btn" id="shareDiasBtn" type="button" style="width:100%;margin-top:8px;">📤 Compartir imagen de los días marcados</button>
@@ -3288,7 +3289,7 @@ function renderShareDias(){
   const box = document.getElementById('shareDiasList'); if(!box) return;
   const datos = datosPorDia();
   if(shareSel===null) shareSel = new Set(datos.slice(0,7).map(x=>x.d));
-  box.innerHTML = datos.length ? datos.map(x=>`<label class="share-row${shareSel.has(x.d)?' on':''}"><input type="checkbox" data-sd="${x.d}"${shareSel.has(x.d)?' checked':''}><span class="sd">${escapeHtml(cap1(formatDateEs(x.d)))}</span><span class="sc">${fmt(x.costo)}</span><span class="sp">${fmt(x.pagos)}</span></label>`).join('') : '<div class="ins-empty">Todavía no hay días con datos.</div>';
+  box.innerHTML = datos.length ? datos.map(x=>`<label class="share-row${shareSel.has(x.d)?' on':''}"><input type="checkbox" data-sd="${x.d}"${shareSel.has(x.d)?' checked':''}><span class="sd">${escapeHtml(cap1(formatDateEs(x.d)).replace(",","").replace(" de "," "))}</span><span class="sc">${fmt(x.costo)}</span><span class="sp">${fmt(x.pagos)}</span><span class="sk">${fmt(x.compras)}</span></label>`).join('') : '<div class="ins-empty">Todavía no hay días con datos.</div>';
   actualizarShareTotales(datos);
 }
 function actualizarShareTotales(datos){
@@ -3321,13 +3322,13 @@ function imagenDiasCanvas(){
   c.fillStyle='#7a6a58'; c.font='500 28px '+F; c.fillText('Mostrando '+sel.length+' día'+(sel.length===1?'':'s')+' ('+(datos.length-sel.length)+' día'+((datos.length-sel.length)===1?'':'s')+' desmarcado'+((datos.length-sel.length)===1?'':'s')+').', pad, 202);
   const line=(y,w=3,col='#E3D3B8')=>{ c.strokeStyle=col; c.lineWidth=w; c.beginPath(); c.moveTo(pad,y); c.lineTo(W-pad,y); c.stroke(); };
   line(236,3);
-  const X1=640, X2=W-pad;
+  const XC=700, X2=W-pad;
   c.fillStyle='#7a6a58'; c.font='800 24px '+F; c.textAlign='left'; c.fillText('DÍA', pad, 296);
-  c.textAlign='right'; c.fillText('COSTO DE LO VENDIDO', X1+170, 296); c.fillText('PAGOS', X2, 296);
+  c.font='800 24px '+F; c.textAlign='right'; c.fillText('COSTO DE LO VENDIDO', XC, 296); c.fillText('PAGOS', X2, 296);
   let y=316;
   sel.forEach(x=>{
     c.textAlign='left'; c.fillStyle='#2b1608'; c.font='700 30px '+F; c.fillText(cap1(formatDateEs(x.d)), pad, y+rowH/2+12);
-    c.textAlign='right'; c.font='800 30px '+F; c.fillStyle='#8a5a2b'; c.fillText(fmt(x.costo), X1+170, y+rowH/2+12); c.fillStyle='#2a6aa8'; c.fillText(fmt(x.pagos), X2, y+rowH/2+12);
+    c.textAlign='right'; c.font='800 30px '+F; c.fillStyle='#8a5a2b'; c.fillText(fmt(x.costo), XC, y+rowH/2+12); c.fillStyle='#2a6aa8'; c.fillText(fmt(x.pagos), X2, y+rowH/2+12);
     y+=rowH; line(y,2,'#F1E6D2');
   });
   y+=30; line(y,3); y+=6;
