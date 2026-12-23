@@ -540,7 +540,7 @@
     <input type="password" id="loginPin" inputmode="numeric" autocomplete="off" placeholder="••••" maxlength="8">
     <button class="btn" id="loginBtn" type="button">Entrar</button>
     <div class="login-error" id="loginError"></div>
-    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v18 · 23-dic-2026 10:25</div>
+    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v20 · 23-dic-2026 11:45</div>
   </div>
 </div>
 <div class="wrap">
@@ -659,7 +659,7 @@
     <!-- VENTAS -->
     <section class="panel" id="panel-ventas">
       <div class="sheet">
-      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v18 · 23-dic-2026 10:25</div>
+      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v20 · 23-dic-2026 11:45</div>
       <p class="section-sub">Toca los productos para agregarlos rápido a la venta. Cada fecha tiene su propia hoja.</p>
 
       <div class="date-bar">
@@ -1059,6 +1059,13 @@
         method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(value)
       })
       .then(r=>{ if(!r.ok) throw new Error('error de red: '+r.status); return {key, value, shared:true}; }),
+    // lectura con "versión" (ETag) y escritura que solo se hace si nadie más guardó mientras tanto
+    getEtag: (key) => fetch(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`, {headers:{'X-Firebase-ETag':'true'}})
+      .then(r=>{ if(!r.ok) throw new Error('error de red: '+r.status); const etag = r.headers.get('etag'); return r.json().then(val=>({value:val, etag})); }),
+    setIf: (key, value, etag) => fetch(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`, {
+        method:'PUT', headers: etag ? {'Content-Type':'application/json','if-match':etag} : {'Content-Type':'application/json'}, body: JSON.stringify(value)
+      })
+      .then(r=>{ if(r.status===412) throw new Error('conflicto'); if(!r.ok) throw new Error('error de red: '+r.status); return {key, value, shared:true}; }),
     delete: (key) => fetch(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`, { method:'DELETE' })
       .then(r=>{ if(!r.ok) throw new Error('error de red: '+r.status); return {key, deleted:true, shared:true}; })
   };
@@ -1213,8 +1220,10 @@ let currentRole = null; // 'admin' | 'empleado'
 let currentEmployeeId = null;
 let currentEmployeeName = '';
 let draftOrder = []; // pedido actual en construcción (aún sin confirmar): [{rowId, producto, precioPublico, cantidad}]
+let activeTabId = null;   // cuenta abierta que se está editando (sigue guardada en la base hasta cobrarla)
 function resetDraftOrder(){
   draftOrder = [];
+  activeTabId = null;
   const ci = document.getElementById('ventaClienteInput');
   if(ci) ci.value = '';
 }
@@ -1628,16 +1637,27 @@ async function doSave(){
   saving = true;
   try{
     // antes de guardar, se mira si otro aparato guardó algo nuevo; si es así se MEZCLA (no se pisa)
-    const remote = await fetchRemoteString();
-    if(remote===undefined) throw new Error('sin conexión');
-    if(remote!==null && remote!==lastRemoteString){
-      const base = lastRemoteString ? JSON.parse(lastRemoteString) : null;
-      state = merge3(base, state, JSON.parse(remote));
-      adoptState();
-      renderAll();
+    let str = null, guardado = false;
+    for(let intento=0; intento<6 && !guardado; intento++){
+      let rr;
+      try{ rr = await dbStorage.getEtag('chuzomania:data'); }catch(e){ throw new Error('sin conexión'); }
+      const remote = (rr.value===null || rr.value===undefined) ? null : rr.value;
+      if(remote!==null && remote!==lastRemoteString){
+        const base = lastRemoteString ? JSON.parse(lastRemoteString) : null;
+        state = merge3(base, state, JSON.parse(remote));
+        lastRemoteString = remote;       // lo siguiente se mezcla contra lo último que se vio
+        adoptState();
+        renderAll();
+      }
+      str = JSON.stringify(state);
+      try{
+        await dbStorage.setIf('chuzomania:data', str, rr.etag);   // solo escribe si nadie guardó entre la lectura y ahora
+        guardado = true;
+      }catch(e){
+        if(!(e && e.message==='conflicto')) throw e;               // otro celular guardó justo ahora: se vuelve a leer, mezclar y guardar
+      }
     }
-    const str = JSON.stringify(state);
-    await dbStorage.set('chuzomania:data', str);
+    if(!guardado) throw new Error('conflicto repetido');
     lastRemoteString = str;
     dirty = false;
     setSaveNote('Guardado ✓');
@@ -1681,6 +1701,14 @@ function rolloverDay(){
   const t = todayStr();
   if(t===lastTodayStr) return;
   // la app se quedó abierta de un día para otro: las hojas que estaban en "hoy" pasan al día nuevo
+  // un pedido a medias NO se pierde: se guarda como cuenta abierta del día en que se empezó
+  try{
+    if(draftOrder.length && !activeTabId){
+      const ci = document.getElementById('ventaClienteInput');
+      state.openTabs.push({id:newId('tab'), date:currentVentasDate, cliente:(ci&&ci.value.trim())||'Cliente sin nombre', items: draftOrder.map(d=>({...d})), vendedor: currentRole==='admin' ? 'Administrador' : currentEmployeeName, empleadoId: currentEmployeeId});
+      scheduleSave('ventas');
+    }
+  }catch(e){}
   if(currentComprasDate===lastTodayStr) currentComprasDate = t;
   if(currentVentasDate===lastTodayStr) currentVentasDate = t;
   if(currentPagosDate===lastTodayStr) currentPagosDate = t;
@@ -2149,11 +2177,23 @@ if(marcarTodoBtn) marcarTodoBtn.addEventListener('click', ()=>{
   scheduleSave('ventas');
 });
 /* ---------- Pedido actual (varios productos antes de confirmar la venta) ---------- */
+function syncActiveTab(){
+  if(!activeTabId || !draftOrder.length) return;
+  const tab = state.openTabs.find(t=>t.id===activeTabId);
+  if(!tab){ activeTabId = null; return; }
+  const items = draftOrder.map(d=>({...d}));
+  const ci = document.getElementById('ventaClienteInput');
+  const cliente = (ci && ci.value.trim()) || tab.cliente;
+  if(JSON.stringify(items)===JSON.stringify(tab.items) && cliente===tab.cliente) return;
+  tab.items = items; tab.cliente = cliente;
+  scheduleSave('ventas');
+}
 function renderDraftOrder(){
   const wrap = document.getElementById('ventaDraftList');
   const confirmBtn = document.getElementById('ventaConfirmBtn');
   const parkBtn = document.getElementById('ventaParkBtn');
   const total = draftOrder.reduce((s,d)=>s+d.cantidad*d.precioPublico,0);
+  syncActiveTab();
   confirmBtn.disabled = draftOrder.length===0;
   confirmBtn.textContent = draftOrder.length ? `✔ Confirmar venta · ${fmt(total)}` : '✔ Confirmar venta';
   parkBtn.disabled = draftOrder.length===0;
@@ -2192,12 +2232,13 @@ document.getElementById('ventaClearBtn').addEventListener('click', ()=>{
 function renderOpenTabs(){
   const wrap = document.getElementById('ventaOpenTabs');
   const isAdmin = currentRole==='admin';
-  let tabs = state.openTabs.filter(t=>t.date===currentVentasDate);
+  // las cuentas abiertas no vencen: se ven de cualquier día hasta que se cobren o se borren
+  let tabs = state.openTabs.slice().sort((a,b)=>String(a.date)<String(b.date)?-1:1);
   if(!isAdmin) tabs = tabs.filter(t=> t.empleadoId===currentEmployeeId);
   wrap.innerHTML = tabs.map(t=>{
     const total = t.items.reduce((s,i)=>s+i.cantidad*i.precioPublico,0);
     const count = t.items.reduce((s,i)=>s+i.cantidad,0);
-    const quien = isAdmin && t.vendedor ? ' · ' + escapeHtml(t.vendedor) : '';
+    const quien = (isAdmin && t.vendedor ? ' · ' + escapeHtml(t.vendedor) : '') + (t.date!==currentVentasDate ? ' · 📅 ' + escapeHtml(formatDateEs(t.date)) : '') + (t.id===activeTabId ? ' · ✏️ editando' : '');
     return `<div class="tab-chip" data-id="${t.id}">
         <div class="tc-info"><span class="tc-name">${escapeHtml(t.cliente)}</span><span class="tc-sub">${count} und · ${fmt(total)}${quien}</span></div>
         <button type="button" class="tc-del" data-deltab="${t.id}">✕</button>
@@ -2208,7 +2249,8 @@ document.getElementById('ventaParkBtn').addEventListener('click', ()=>{
   if(!draftOrder.length) return;
   const cliente = document.getElementById('ventaClienteInput').value.trim() || 'Cliente sin nombre';
   const vendedor = currentRole==='admin' ? 'Administrador' : currentEmployeeName;
-  state.openTabs.push({id:newId('tab'), date:currentVentasDate, cliente, items: draftOrder.map(d=>({...d})), vendedor, empleadoId: currentEmployeeId});
+  if(activeTabId && state.openTabs.some(t=>t.id===activeTabId)){ syncActiveTab(); }
+  else state.openTabs.push({id:newId('tab'), date:currentVentasDate, cliente, items: draftOrder.map(d=>({...d})), vendedor, empleadoId: currentEmployeeId});
   resetDraftOrder();
   renderVentaQuickGrid(document.getElementById('ventaQuickSearch').value);
   renderDraftOrder();
@@ -2218,7 +2260,15 @@ document.getElementById('ventaParkBtn').addEventListener('click', ()=>{
 document.getElementById('ventaOpenTabs').addEventListener('click', e=>{
   const delBtn = e.target.closest('.tc-del');
   if(delBtn){
+    const t0 = state.openTabs.find(t=>t.id===delBtn.dataset.deltab);
+    if(t0){
+      const tot0 = t0.items.reduce((s,i)=>s+i.cantidad*i.precioPublico,0);
+      if(!confirm('¿Borrar la cuenta abierta de "'+t0.cliente+'" por '+fmt(tot0)+'?\nEsto no se puede deshacer.')) return;
+    }
+    if(activeTabId===delBtn.dataset.deltab) resetDraftOrder();
     state.openTabs = state.openTabs.filter(t=>t.id!==delBtn.dataset.deltab);
+    renderVentaQuickGrid(document.getElementById('ventaQuickSearch').value);
+    renderDraftOrder();
     renderOpenTabs();
     scheduleSave('ventas');
     return;
@@ -2227,25 +2277,32 @@ document.getElementById('ventaOpenTabs').addEventListener('click', e=>{
   if(!chip) return;
   const tab = state.openTabs.find(t=>t.id===chip.dataset.id);
   if(!tab) return;
-  // si ya hay un pedido activo con productos, se guarda aparte antes de traer el otro (para no perderlo)
-  if(draftOrder.length){
+  if(tab.id===activeTabId) return;
+  // si ya hay un pedido activo con productos que no está guardado, se guarda aparte antes de traer el otro (para no perderlo)
+  if(draftOrder.length && !activeTabId){
     const clienteActual = document.getElementById('ventaClienteInput').value.trim() || 'Cliente sin nombre';
     const vendedorActual = currentRole==='admin' ? 'Administrador' : currentEmployeeName;
     state.openTabs.push({id:newId('tab'), date:currentVentasDate, cliente:clienteActual, items: draftOrder.map(d=>({...d})), vendedor:vendedorActual, empleadoId: currentEmployeeId});
   }
-  state.openTabs = state.openTabs.filter(t=>t.id!==tab.id);
-  draftOrder = tab.items;
+  // la cuenta sigue guardada en la base mientras se edita; solo se quita al cobrarla
+  if(tab.date!==currentVentasDate){ resetDraftOrder(); currentVentasDate = tab.date; renderVentas(); }
+  resetDraftOrder();
+  activeTabId = tab.id;
+  draftOrder = tab.items.map(d=>({...d}));
   document.getElementById('ventaClienteInput').value = tab.cliente;
   renderVentaQuickGrid(document.getElementById('ventaQuickSearch').value);
   renderDraftOrder();
   renderOpenTabs();
   scheduleSave('ventas');
 });
+document.getElementById('ventaClienteInput').addEventListener('input', ()=>syncActiveTab());
 document.getElementById('ventaConfirmBtn').addEventListener('click', ()=>{
   if(!draftOrder.length) return;
   const list = ensureVentasDate(currentVentasDate);
   const metodo = state.uiPrefs.ventaMetodo;
   const cliente = document.getElementById('ventaClienteInput').value.trim();
+  const faltan = draftOrder.filter(item=>!list.some(r=>r.id===item.rowId));
+  if(faltan.length){ alert('No se pudo cobrar: estos productos ya no están en la lista de este día: '+faltan.map(f=>f.producto).join(', ')+'.\nLa cuenta NO se borró.'); return; }
   const items = [];
   draftOrder.forEach(item=>{
     const row = list.find(r=>r.id===item.rowId);
@@ -2262,6 +2319,7 @@ document.getElementById('ventaConfirmBtn').addEventListener('click', ()=>{
   const vendedor = currentRole==='admin' ? 'Administrador' : currentEmployeeName;
   state.ventasLog.push({id:newId('r'), date:currentVentasDate, cliente, metodo, items, total, ts:Date.now(), vendedor, empleadoId: currentEmployeeId});
   if(state.ventasLog.length > 400) state.ventasLog.splice(0, state.ventasLog.length-400);
+  if(activeTabId) state.openTabs = state.openTabs.filter(t=>t.id!==activeTabId);   // recién ahora se quita la cuenta abierta
   resetDraftOrder();
   renderVentaQuickGrid(document.getElementById('ventaQuickSearch').value);
   renderDraftOrder();
