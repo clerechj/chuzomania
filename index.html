@@ -546,7 +546,7 @@
     <input type="password" id="loginPin" inputmode="numeric" autocomplete="off" placeholder="••••" maxlength="8">
     <button class="btn" id="loginBtn" type="button">Entrar</button>
     <div class="login-error" id="loginError"></div>
-    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v23 · 23-dic-2026 13:40</div>
+    <div style="margin-top:10px;font:600 11px 'Work Sans',sans-serif;color:#8a8a8a;text-align:center;">Versión v25 · sin internet</div>
   </div>
 </div>
 <div class="wrap">
@@ -654,7 +654,7 @@
     <!-- VENTAS -->
     <section class="panel" id="panel-ventas">
       <div class="sheet">
-      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v23 · 23-dic-2026 13:40</div>
+      <div id="appVersionTag" style="display:inline-block;background:#1F7A3E;color:#fff;font:700 12px 'Work Sans',sans-serif;padding:4px 10px;border-radius:999px;margin-bottom:8px;">Versión v25 · sin internet</div>
       <p class="section-sub">Toca los productos para agregarlos rápido a la venta. Cada fecha tiene su propia hoja.</p>
 
       <div class="date-bar">
@@ -1048,25 +1048,33 @@
      navegador donde corre esta app puede bloquear por seguridad. */
   const FIREBASE_DB_URL = "https://app-chuzomania-default-rtdb.firebaseio.com";
   function fbKeyToPath(key){ return String(key).replace(/:/g, '/'); }
+  /* Con señal mala una petición puede quedarse colgada para siempre: se corta a los 45 s para poder reintentar */
+  function fetchT(url, opts, ms){
+    const c = new AbortController();
+    const t = setTimeout(()=>c.abort(), ms||45000);
+    return fetch(url, Object.assign({}, opts, {signal:c.signal}))
+      .then(r=>r.text().then(txt=>({ok:r.ok, status:r.status, headers:r.headers, json:()=>Promise.resolve(JSON.parse(txt))})))
+      .finally(()=>clearTimeout(t));
+  }
   const dbStorage = {
-    get: (key) => fetch(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`)
+    get: (key, ms) => fetchT(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`, {}, ms)
       .then(r=>{ if(!r.ok) throw new Error('error de red: '+r.status); return r.json(); })
       .then(val=>{
         if(val===null || val===undefined) throw new Error('sin datos');
         return {key, value: val, shared:true};
       }),
-    set: (key, value) => fetch(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`, {
+    set: (key, value) => fetchT(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`, {
         method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(value)
       })
       .then(r=>{ if(!r.ok) throw new Error('error de red: '+r.status); return {key, value, shared:true}; }),
     // lectura con "versión" (ETag) y escritura que solo se hace si nadie más guardó mientras tanto
-    getEtag: (key) => fetch(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`, {headers:{'X-Firebase-ETag':'true'}})
+    getEtag: (key) => fetchT(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`, {headers:{'X-Firebase-ETag':'true'}})
       .then(r=>{ if(!r.ok) throw new Error('error de red: '+r.status); const etag = r.headers.get('etag'); return r.json().then(val=>({value:val, etag})); }),
-    setIf: (key, value, etag) => fetch(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`, {
+    setIf: (key, value, etag) => fetchT(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`, {
         method:'PUT', headers: etag ? {'Content-Type':'application/json','if-match':etag} : {'Content-Type':'application/json'}, body: JSON.stringify(value)
       })
       .then(r=>{ if(r.status===412) throw new Error('conflicto'); if(!r.ok) throw new Error('error de red: '+r.status); return {key, value, shared:true}; }),
-    delete: (key) => fetch(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`, { method:'DELETE' })
+    delete: (key) => fetchT(`${FIREBASE_DB_URL}/${fbKeyToPath(key)}.json`, { method:'DELETE' })
       .then(r=>{ if(!r.ok) throw new Error('error de red: '+r.status); return {key, deleted:true, shared:true}; })
   };
 </script>
@@ -1143,6 +1151,7 @@ const seed = {
 };
 
 let state = null;
+window.__st = ()=>state;
 let uidCounter = 1;
 /* Identificadores únicos: antes el contador volvía a empezar en 1 cada vez que se abría la app, y los
    registros nuevos podían quedar con el MISMO id que uno viejo (se editaba/borraba/sumaba el registro equivocado). */
@@ -1234,7 +1243,17 @@ function productoVisible(r){
   const u = r.usuarios;
   return !Array.isArray(u) || !u.length || u.includes(currentEmployeeId);
 }
-function ventasTemplate(){
+/* Id fijo para las hojas que se crean solas cada día: así dos celulares que abren el día por separado
+   (por ejemplo, sin internet) crean las MISMAS filas y al juntarlas se suman en vez de repetirse. */
+function idsDeHoja(tipo, dateStr, rows, campo){
+  const vistos = {};
+  return rows.map(r=>{
+    const k = String(r[campo]||'').trim().toLowerCase().replace(/[^a-z0-9ñáéíóúü]+/g,'_') || 'x';
+    vistos[k] = (vistos[k]||0)+1;
+    return Object.assign({id:'h'+tipo+dateStr+'_'+k+'_'+vistos[k]}, r);
+  });
+}
+function ventasTemplate(state = window.__st()){
   // copia solo la lista de productos (con su costo, precio público y ganancia habituales) del día más reciente con datos;
   // la cantidad SIEMPRE arranca en 0, "disponible" siempre arranca en true, y la cantidad en existencia (stock)
   // siempre arranca sin definir (cada día hay que volver a contar cuánto hay)
@@ -1247,7 +1266,7 @@ function ventasTemplate(){
 }
 function ensureVentasDate(dateStr){
   if(!state.ventas[dateStr]){
-    state.ventas[dateStr] = ventasTemplate().map(r=>({id:newId('r'), producto:r.producto, cantidad:r.cantidad, valorUnidad:r.valorUnidad, precioPublico:r.precioPublico, ganancia:r.ganancia, metodo:r.metodo, disponible: r.disponible!==false, stock: r.stock ?? null, usuarios: Array.isArray(r.usuarios)?r.usuarios.slice():[]}));
+    state.ventas[dateStr] = idsDeHoja('v', dateStr, ventasTemplate(), 'producto').map(r=>({id:r.id, producto:r.producto, cantidad:r.cantidad, valorUnidad:r.valorUnidad, precioPublico:r.precioPublico, ganancia:r.ganancia, metodo:r.metodo, disponible: r.disponible!==false, stock: r.stock ?? null, usuarios: Array.isArray(r.usuarios)?r.usuarios.slice():[]}));
   }
   return state.ventas[dateStr];
 }
@@ -1271,7 +1290,7 @@ function mergeDuplicateProducts(list){
   });
   return merged;
 }
-function comprasTemplate(){
+function comprasTemplate(state = window.__st()){
   // copia solo la lista de productos del día más reciente con datos (ya sin nombres repetidos); los valores
   // en pesos SIEMPRE arrancan en $0 para que cada fecha nueva sume solo lo que realmente se compra ese día
   const dates = Object.keys(state.compras || {}).filter(d=>state.compras[d] && state.compras[d].length);
@@ -1285,7 +1304,7 @@ function comprasTemplate(){
 }
 function ensureComprasDate(dateStr){
   if(!state.compras[dateStr]){
-    state.compras[dateStr] = comprasTemplate().map(r=>({id:newId('r'), producto:r.producto, canoViejo:r.canoViejo, monteria:r.monteria}));
+    state.compras[dateStr] = idsDeHoja('c', dateStr, comprasTemplate(), 'producto').map(r=>({id:r.id, producto:r.producto, canoViejo:r.canoViejo, monteria:r.monteria}));
   }
   return state.compras[dateStr];
 }
@@ -1307,7 +1326,7 @@ function mergePagosDuplicates(list){
   });
   return merged;
 }
-function pagosTemplate(){
+function pagosTemplate(state = window.__st()){
   // copia solo la lista de conceptos de pago del día más reciente con datos; los valores en pesos
   // SIEMPRE arrancan en $0 para que cada fecha nueva registre solo lo pagado ese día
   const dates = Object.keys(state.pagos || {}).filter(d=>state.pagos[d] && state.pagos[d].length);
@@ -1321,7 +1340,7 @@ function pagosTemplate(){
 }
 function ensurePagosDate(dateStr){
   if(!state.pagos[dateStr]){
-    state.pagos[dateStr] = pagosTemplate().map(r=>({id:newId('r'), pago:r.pago, canoViejo:r.canoViejo, monteria:r.monteria}));
+    state.pagos[dateStr] = idsDeHoja('p', dateStr, pagosTemplate(), 'pago').map(r=>({id:r.id, pago:r.pago, canoViejo:r.canoViejo, monteria:r.monteria}));
   }
   return state.pagos[dateStr];
 }
@@ -1590,7 +1609,12 @@ function merge3(base, local, remote){
     const o = {};
     const dates = new Set([...Object.keys(base[k]||{}), ...Object.keys(local[k]||{}), ...Object.keys(remote[k]||{})]);
     dates.forEach(d=>{
-      o[d] = mergeById((base[k]||{})[d], (local[k]||{})[d], (remote[k]||{})[d], k==='ventas' ? ['cantidad','stock'] : null);
+      let b = (base[k]||{})[d];
+      if(!b && (local[k]||{})[d] && (remote[k]||{})[d] && Object.keys(base[k]||{}).length){
+        // los dos celulares crearon la hoja de este día por su lado: se compara contra la hoja recién creada, en ceros
+        b = k==='ventas' ? idsDeHoja('v', d, ventasTemplate(base), 'producto') : k==='compras' ? idsDeHoja('c', d, comprasTemplate(base), 'producto') : idsDeHoja('p', d, pagosTemplate(base), 'pago');
+      }
+      o[d] = mergeById(b, (local[k]||{})[d], (remote[k]||{})[d], k==='ventas' ? ['cantidad','stock'] : null);
     });
     out[k] = o;
   });
@@ -1634,6 +1658,109 @@ async function backupDiario(str){
     dbStorage.delete('chuzomania:respaldo-'+y).catch(()=>{});     // se conservan los últimos ~10 días
   }catch(e){}
 }
+/* ---------- Copia en este celular (para no perder ventas sin internet) ----------
+   Cada cambio se guarda primero aquí (IndexedDB) y después se sube a la base de datos. Si la app se cierra o se
+   recarga antes de subirlo, al volver a abrirla se recupera y se mezcla con lo que haya en la base.
+   Cada ventana abierta tiene su propio registro; "marcas" permite saber si un guardado llegó aunque se haya
+   perdido la respuesta, para no sumar dos veces la misma venta. */
+let miId = null, intentos = [], localOk = null, sinConexion = false, reintento = null;
+let _bd = null;
+function abrirBd(){
+  if(!_bd) _bd = new Promise((res,rej)=>{
+    const r = indexedDB.open('chuzomania-local', 1);
+    r.onupgradeneeded = ()=>r.result.createObjectStore('ventanas', {keyPath:'id'});
+    r.onsuccess = ()=>res(r.result);
+    r.onerror = ()=>rej(r.error);
+    r.onblocked = ()=>rej(new Error('bloqueada'));
+  }).catch(e=>{ _bd = null; throw e; });
+  return _bd;
+}
+async function leerLocales(){
+  try{
+    const bd = await abrirBd();
+    return await new Promise((res,rej)=>{ const q = bd.transaction('ventanas').objectStore('ventanas').getAll(); q.onsuccess = ()=>res(q.result||[]); q.onerror = ()=>rej(q.error); });
+  }catch(e){ return []; }
+}
+async function escribirLocal(poner, borrar){
+  const bd = await abrirBd();
+  return new Promise((res,rej)=>{
+    const t = bd.transaction('ventanas','readwrite');
+    if(poner) t.objectStore('ventanas').put(poner);
+    (borrar||[]).forEach(id=>t.objectStore('ventanas').delete(id));
+    t.oncomplete = ()=>res(); t.onerror = t.onabort = ()=>rej(t.error);
+  });
+}
+let _escribiendo = null, _otraVez = null;
+function guardarLocal(borrar){
+  if(_escribiendo && !borrar){                         // ya hay una escritura en curso: se hace una sola más al terminar
+    if(!_otraVez) _otraVez = _escribiendo.then(()=>{ _otraVez = null; return guardarLocal(); });
+    return _otraVez;
+  }
+  const previo = _escribiendo || Promise.resolve();
+  const p = previo.then(async ()=>{
+    try{
+      await escribirLocal({id:miId, base:lastRemoteString, state:JSON.stringify(state), dirty, intentos, ts:Date.now()}, borrar);
+      localOk = true;
+    }catch(e){ localOk = false; if(borrar) throw e; }
+    pintarConexion();
+  });
+  const fin = p.catch(()=>{}).then(()=>{ if(_escribiendo===fin) _escribiendo = null; });
+  _escribiendo = fin;
+  return p;
+}
+/* Toma el registro de una ventana que ya se cerró. Si esa ventana sigue abierta, no se toca. */
+function tomarVentana(id, esperar){
+  if(!navigator.locks) return Promise.resolve(true);
+  return new Promise(res=>{
+    const nombre = 'chuzomania-'+id, opts = {};
+    if(esperar){ const c = new AbortController(); setTimeout(()=>c.abort(), 1500); opts.signal = c.signal; } else opts.ifAvailable = true;
+    navigator.locks.request(nombre, opts, l=>{ if(!l){ res(false); return; } res(true); return new Promise(()=>{}); }).catch(()=>res(false));
+  });
+}
+function baseReal(id, base, ints, remoto){
+  const m = remoto && remoto.marcas && remoto.marcas[id];
+  const it = m && (ints||[]).find(x=>x.id===m);
+  return it ? it.str : base;                            // ese guardado sí había llegado
+}
+function integrarRemoto(remote){
+  const R = JSON.parse(remote), b = baseReal(miId, lastRemoteString, intentos, R);
+  state = merge3(b ? JSON.parse(b) : null, state, R);
+  lastRemoteString = remote; intentos = [];
+}
+/* Recupera lo que haya quedado sin subir en otras ventanas ya cerradas de este mismo celular */
+let revisarOtras = true;
+async function recogerOtras(){
+  if(!revisarOtras) return;
+  revisarOtras = false;
+  const borrar = [];
+  for(const o of await leerLocales()){
+    if(o.id===miId || !(await tomarVentana(o.id))) continue;
+    if(o.dirty){
+      const b = baseReal(o.id, o.base, o.intentos, state);
+      state = merge3(b ? JSON.parse(b) : null, JSON.parse(o.state), state);
+      dirty = true;
+    }
+    borrar.push(o.id);
+  }
+  if(borrar.length){ adoptState(); await guardarLocal(borrar); renderAll(); }
+}
+function pintarConexion(){
+  let b = document.getElementById('offBanner');
+  if(!sinConexion){ if(b) b.remove(); return; }
+  if(!b){
+    b = document.createElement('div'); b.id = 'offBanner';
+    b.style.cssText = 'position:sticky;top:0;z-index:9999;padding:9px 14px;font:600 13px/1.35 "Work Sans",sans-serif;';
+    document.body.insertBefore(b, document.body.firstChild);
+  }
+  let n = 0;
+  if(dirty){ try{ const ya = new Set(((lastRemoteString ? JSON.parse(lastRemoteString) : {}).ventasLog||[]).map(e=>e.id)); n = state.ventasLog.filter(e=>!ya.has(e.id)).length; }catch(e){} }
+  const mal = dirty && localOk===false;
+  b.style.background = mal ? '#B3261E' : '#FFE08A'; b.style.color = mal ? '#fff' : '#4A3600';
+  b.textContent = mal ? '⚠️ Sin conexión y este navegador no deja guardar una copia. NO cierres ni recargues la app hasta que vuelva la señal.'
+    : !dirty ? '📴 Sin conexión. Puedes seguir vendiendo: todo se guarda en este celular.'
+    : '📴 Sin conexión. '+(n ? (n===1 ? '1 venta guardada' : n+' ventas guardadas') : 'Cambios guardados')+' en este celular. Se suben solas cuando vuelva la señal y tengas la app abierta.';
+}
+function marcarConexion(ok){ if(sinConexion===ok){ sinConexion = !ok; } pintarConexion(); }
 async function doSave(){
   if(dbLoadFailed){ setSaveNote('Sin conexión con la base de datos — no se guardó'); return; }
   if(saving){ pendingSave = true; return; }
@@ -1646,13 +1773,16 @@ async function doSave(){
       try{ rr = await dbStorage.getEtag('chuzomania:data'); }catch(e){ throw new Error('sin conexión'); }
       const remote = (rr.value===null || rr.value===undefined) ? null : rr.value;
       if(remote!==null && remote!==lastRemoteString){
-        const base = lastRemoteString ? JSON.parse(lastRemoteString) : null;
-        state = merge3(base, state, JSON.parse(remote));
-        lastRemoteString = remote;       // lo siguiente se mezcla contra lo último que se vio
+        integrarRemoto(remote);          // lo siguiente se mezcla contra lo último que se vio
         adoptState();
         renderAll();
       }
+      await recogerOtras();
+      const marca = newId('m');
+      state.marcas = Object.assign({}, state.marcas, {[miId]:marca});
       str = JSON.stringify(state);
+      intentos = intentos.concat({id:marca, str}).slice(-3);
+      await guardarLocal();              // queda anotado aquí ANTES de enviarlo
       try{
         await dbStorage.setIf('chuzomania:data', str, rr.etag);   // solo escribe si nadie guardó entre la lectura y ahora
         guardado = true;
@@ -1661,13 +1791,17 @@ async function doSave(){
       }
     }
     if(!guardado) throw new Error('conflicto repetido');
-    lastRemoteString = str;
-    dirty = false;
+    lastRemoteString = str; intentos = [];
+    dirty = JSON.stringify(state)!==str;   // si se vendió algo mientras subía, sigue pendiente
+    marcarConexion(true);
     setSaveNote('Guardado ✓');
+    await guardarLocal();
+    if(dirty && !saveTimer) pendingSave = true;
     backupDiario(str);
   }catch(e){
-    setSaveNote('No se pudo guardar (revisa tu conexión) — se reintenta solo');
-    setTimeout(()=>{ if(dirty) doSave(); }, 8000);
+    marcarConexion(false);
+    setSaveNote(localOk===false ? 'No se pudo guardar — no cierres la app, se reintenta solo' : 'Guardado en este celular — falta subirlo, se reintenta solo');
+    clearTimeout(reintento); reintento = setTimeout(()=>{ if(dirty) doSave(); }, 8000);
   }finally{
     saving = false;
     if(pendingSave){ pendingSave = false; doSave(); }
@@ -1677,9 +1811,12 @@ function scheduleSave(tableName){
   dirty = true;
   saveNoteName = tableName;
   setSaveNote('Guardando…');
+  if(!dbLoadFailed) guardarLocal();        // de una vez en el celular, haya o no internet
   clearTimeout(saveTimer);
   saveTimer = setTimeout(()=>{ saveTimer = null; doSave(); }, 500);
 }
+window.addEventListener('online', ()=>{ if(dirty) doSave(); else pollRemote(); });
+window.addEventListener('beforeunload', e=>{ if(dirty && localOk===false){ e.preventDefault(); e.returnValue = ''; } });
 /* Trae lo que otros aparatos hayan guardado (cada 20 s y al volver a abrir la app) cuando no hay cambios propios sin guardar */
 async function pollRemote(){
   if(dbLoadFailed){
@@ -1687,15 +1824,19 @@ async function pollRemote(){
     if(r!==undefined) location.reload();     // ya hay conexión: se vuelve a cargar todo desde la base de datos
     return;
   }
+  if(state && dirty && !saving && !saveTimer){ doSave(); return; }
   if(!state || dirty || saving || saveTimer) return;
   if(Date.now()-lastInputTs < 6000) return;
   const remote = await fetchRemoteString();
+  if(remote===undefined){ if(!saving) marcarConexion(false); return; }
+  marcarConexion(true);
   if(!remote || remote===lastRemoteString) return;
   if(dirty || saving || saveTimer) return;
   try{
     state = JSON.parse(remote);
     adoptState();
-    lastRemoteString = remote;
+    lastRemoteString = remote; intentos = [];
+    guardarLocal();
     undoStack = []; redoStack = []; updateUndoButtonState();
     renderAll();
   }catch(e){}
@@ -1736,9 +1877,27 @@ function showDbBanner(msg){
   document.getElementById('dbRetryBtn').onclick = ()=>location.reload();
 }
 async function loadState(){
+  // ¿quedó algo guardado en este celular? se continúa desde ahí
+  let mio = null, copia = null;
+  const locales = (await leerLocales()).sort((a,b)=>(b.dirty-a.dirty)||(b.ts-a.ts));
+  for(const r of locales){ if(await tomarVentana(r.id, r.dirty)){ mio = r; break; } }
+  copia = mio || locales[0] || null;
+  if(mio) miId = mio.id;
+  else{ miId = newId('w'); await tomarVentana(miId); }
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){}
+  setTimeout(async ()=>{ if((await leerLocales()).some(o=>o.id!==miId && o.dirty)){ revisarOtras = true; doSave(); } }, 10000);
   try{
     let netErr = false;
-    let res = await dbStorage.get('chuzomania:data').catch(e=>{ if(!(e && /sin datos/.test(e.message))) netErr = true; return null; });
+    let res = await dbStorage.get('chuzomania:data', copia ? 10000 : 45000).catch(e=>{ if(!(e && /sin datos/.test(e.message))) netErr = true; return null; });
+    if(netErr && copia && (copia.dirty || copia.base)){
+      // sin conexión, pero este celular tiene copia: se trabaja con ella y se sube cuando vuelva la señal
+      state = JSON.parse(mio && mio.state || copia.base || copia.state);
+      lastRemoteString = copia.base; intentos = (mio && mio.intentos) || []; dirty = !!(mio && mio.dirty);
+      localOk = true;
+      adoptState();
+      marcarConexion(false);
+      return;
+    }
     if(netErr){
       // NO se pudo leer la base de datos (permiso, conexión...). No es lo mismo que "vacía": no se arranca desde cero ni se guarda nada.
       dbLoadFailed = true;
@@ -1755,6 +1914,22 @@ async function loadState(){
         res = viejo;
         migrandoDesdeClaude = true;
       }
+    }
+    if((!res || !res.value) && mio && mio.dirty && mio.base){
+      // la base respondió vacía pero este celular tiene datos sin subir: no se arranca de cero
+      state = JSON.parse(mio.state); lastRemoteString = null; intentos = []; dirty = true;
+      adoptState(); setTimeout(doSave, 0);
+      return;
+    }
+    if(res && res.value && mio && mio.dirty){
+      // había ventas o cambios sin subir: se mezclan con lo que hay en la base y se suben
+      state = JSON.parse(mio.state); lastRemoteString = mio.base; intentos = mio.intentos||[];
+      integrarRemoto(res.value);
+      adoptState();
+      dirty = true;
+      await guardarLocal();
+      setTimeout(doSave, 0);
+      return;
     }
     if(res && res.value){
       state = JSON.parse(res.value);
@@ -3881,6 +4056,14 @@ document.getElementById('chatInput').addEventListener('keydown', e=>{
   if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendChat(); }
 });
 
+/* ---------- Abrir la app sin internet (necesita el archivo sw.js en la misma carpeta) ---------- */
+if('serviceWorker' in navigator && location.protocol==='https:' || location.hostname==='localhost'){
+  try{
+    navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready)
+      .then(r=>r.active && r.active.postMessage({guardar:location.href})).catch(()=>{});
+  }catch(e){}
+}
+
 /* ---------- Init ---------- */
 (async function init(){
   await loadState();
@@ -3892,6 +4075,7 @@ document.getElementById('chatInput').addEventListener('keydown', e=>{
   renderInventario();
   updateResumen();
   updateUndoButtonState();
+  if(!dbLoadFailed && !dirty) guardarLocal();   // copia para poder abrir los datos sin señal
   await loadAiConfig();
 })();
 </script>
